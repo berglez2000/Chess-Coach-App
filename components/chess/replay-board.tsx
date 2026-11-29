@@ -39,7 +39,7 @@ export function ReplayBoard({ fen, userColor, flipped = false, lastMove, moveQua
     cursor: "pointer",
   };
   return (
-    <div className="relative w-full min-w-0" role={onMove || onSquareClick ? "group" : "img"} aria-label={`${positionLabel ?? (onMove ? "Exploration" : "Game")} position, ${whiteBottom ? "White" : "Black"} at the bottom${destination && moveQuality ? `, move quality ${moveQuality} on ${destination}` : ""}`}>
+    <div data-board className="relative w-full min-w-0" role={onMove || onSquareClick ? "group" : "img"} aria-label={`${positionLabel ?? (onMove ? "Exploration" : "Game")} position, ${whiteBottom ? "White" : "Black"} at the bottom${destination && moveQuality ? `, move quality ${moveQuality} on ${destination}` : ""}`}>
       <Chessboard options={{
         id: "game-replay",
         position: fen,

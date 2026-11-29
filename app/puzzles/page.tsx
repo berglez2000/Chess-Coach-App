@@ -24,7 +24,7 @@ export default async function PuzzlesPage({ searchParams }: { searchParams: Prom
       <Link className={shared.primary} href={gameId ? `/replay?game=${gameId}` : "/replay"}>Beat your past self <Icon name="arrow" size={14} /></Link>
     </div>
     {!rows.length && <div className={`${shared.card} mt-6 text-center`}><p className="font-medium">{count ? "No puzzles on this page." : "No puzzles yet"}</p>{!count && <p className="mt-2 text-sm text-[var(--fg-3)]">Open a saved game, finish engine analysis, and choose Generate puzzles.</p>}</div>}
-    <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 3xl:grid-cols-4 4xl:grid-cols-5 5xl:grid-cols-6">
       {rows.map(puzzle => {
         const progress = puzzle.progress[0];
         return <li key={puzzle.id} className={`${shared.card} relative transition-colors hover:border-[var(--border)]`}>

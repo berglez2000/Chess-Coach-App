@@ -13,7 +13,7 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
   const puzzle = await findPracticePuzzle(db, id, user.id);
   if (!puzzle) notFound();
   const nextId = await nextPracticePuzzle(db, id, user.id);
-  return <main id="main-content" className="mx-auto max-w-[1100px] px-4 py-8 sm:px-8">
+  return <main id="main-content" className="px-4 py-8 sm:px-8 4xl:px-14">
     <h1 className="text-3xl font-semibold">Practice your game</h1>
     <PuzzleSolver key={id} initialPuzzle={puzzle} nextId={nextId} />
   </main>;

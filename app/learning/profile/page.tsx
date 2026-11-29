@@ -8,7 +8,7 @@ export const metadata = { title: "Learning profile | Chess Coach" };
 export default async function LearningProfilePage() {
   const user = await requireUser(); const db = getDb();
   const [profile, resources] = await Promise.all([getProfile(db, user.id), resourceOptions(db, user.id)]);
-  return <main id="main-content" className="mx-auto max-w-3xl px-4 py-8 sm:px-8">
+  return <main id="main-content" className="mx-auto max-w-3xl px-4 py-8 sm:px-8 3xl:max-w-[1400px] 4xl:max-w-[2100px]">
     <Link href="/learning" className="text-sm underline">Return to learning</Link>
     <h1 className="mt-4 text-3xl font-semibold">Learning profile</h1>
     <p className="mt-3">Tell us what you want to improve and when you can study. You can edit your answers anytime.</p>

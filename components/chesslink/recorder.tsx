@@ -290,7 +290,7 @@ export function BoardRecorder({ ownerId, playerName }: { ownerId: string; player
       <p className={shared.hint}>{draft.moves.length} half-moves recorded · {recording ? "Recording" : draft.finished ? "Finished" : "Paused"}</p>
       <ol className={styles.moves} aria-label="Recorded moves">{chess.history().map((san, index) => <li key={index}>{index % 2 === 0 ? `${index / 2 + 1}. ` : ""}{san}</li>)}</ol>
     </section>
-    <div className={styles.stack}>
+    <div className={`${styles.stack} ${styles.panels}`}>
       <section className={shared.card}>
         <h2 className={shared.cardTitle}>Millennium ChessLink</h2>
         <p className={shared.hint}>Experimental: Bluetooth recording while the built-in King plays still needs testing on your board. Start in normal King play. If positions arrive only in CLink mode, simultaneous recording may be unsupported.</p>

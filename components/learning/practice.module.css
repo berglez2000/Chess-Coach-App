@@ -1,8 +1,9 @@
-.page { max-width: 1280px; margin: auto; }
+/* The page fills the window; the solver centres the board and its panels. */
+.page { min-width: 0; }
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border-light); padding: 16px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 12px; color: var(--fg-3); }
 .breadcrumb { display: flex; flex-wrap: wrap; gap: 8px; }
 .counter { white-space: nowrap; font-family: var(--font-mono); }
-.solver { display: grid; grid-template-columns: minmax(0,720px) minmax(0,420px); gap: 32px; padding: 32px; align-items: start; }
+.solver { display: grid; grid-template-columns: minmax(0, max(720px, min(1280px, calc(100dvh - 290px)))) minmax(0,420px); justify-content: center; gap: 32px; padding: 32px; align-items: start; }
 .boardPanel { min-width: 0; }
 .strip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-light); border-radius: 10px; font-size: 13px; margin-bottom: 16px; }
 .strip strong { flex: 1; }
@@ -31,4 +32,14 @@
 @media(max-width:1199px) { .solver { grid-template-columns: 1fr; gap: 24px; padding: 24px; } .boardPanel { width: 100%; max-width: max(320px, calc(100dvh - 230px)); margin: auto; } .right { width: 100%; max-width: 720px; margin: auto; } }
 /* Tablet landscape: board beside a narrower panel, since height limits the board there. */
 @media(min-width:1000px) and (max-width:1199px) and (orientation:landscape) { .solver { grid-template-columns: minmax(0,1fr) 340px; } .right { max-width: none; } }
+/* Very wide screens: the board grows to the window height with the exercise on its left and extras on its right. `.flanked` gives puzzles outside the learning library the same layout. */
+@media(min-width:2000px) {
+  .solver, .flanked { --board-fit: clamp(560px, min(calc(100dvh - 336px), calc(100vw - 1150px)), 1280px); grid-template-columns: minmax(0,1fr) var(--board-fit) minmax(0,1fr); grid-template-rows: repeat(4, auto) 1fr; justify-content: normal; align-items: start; }
+  .solver { padding: 32px var(--page-gutter); }
+  .solver > :first-child, .flanked > :first-child { grid-column: 2; grid-row: 1 / -1; }
+  .right, .flankedPanels { display: contents; }
+  .right > *, .flankedPanels > * { grid-column: 3; }
+  .right > :first-child, .flankedPanels > :first-child { grid-column: 1; grid-row: 1 / -1; }
+  .flankedPanels > * { margin: 0; padding: 20px 24px; border: 1px solid var(--border-light); border-radius: 16px; background: var(--surface); }
+}
 @media(max-width:767px) { .solver { padding: 20px; } .topbar { padding: 16px 20px; flex-wrap: wrap; } .boardPanel { max-width: 560px; } }

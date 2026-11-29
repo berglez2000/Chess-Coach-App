@@ -115,7 +115,7 @@ export function PuzzleSolver({ initialPuzzle, nextId, learningNavigation, sessio
       setPromotionMove(null);
       act("MOVE", coordinates, true);
     }} />}
-    <section aria-label="Puzzle practice" aria-busy={pending} className={learningNavigation ? styles.solver : "mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"}>
+    <section aria-label="Puzzle practice" aria-busy={pending} className={learningNavigation ? styles.solver : `mt-6 grid min-w-0 gap-6 lg:grid-cols-[min(60%,max(560px,calc(100dvh_-_220px)))_minmax(0,560px)] lg:justify-center ${styles.flanked}`}>
     <div className={learningNavigation ? styles.boardPanel : "min-w-0"}>
       {learningNavigation && <div className={styles.strip}><span className={styles.colorDot} style={{ background: puzzle.playerColor === "WHITE" ? "var(--fg)" : "white" }}/><strong>{puzzle.playerColor === "WHITE" ? "Black" : "White"}</strong><small>Opponent</small></div>}
       <ReplayBoard positionLabel="Puzzle" flipped={flipped} fen={displayedFen} userColor={puzzle.playerColor}
@@ -147,7 +147,7 @@ export function PuzzleSolver({ initialPuzzle, nextId, learningNavigation, sessio
         </form>
       </details>}
     </div>
-    <div className={learningNavigation ? styles.right : "space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"}>
+    <div className={learningNavigation ? styles.right : `space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 ${styles.flankedPanels}`}>
       <div className={learningNavigation ? `${styles.card} space-y-4` : "space-y-4"}>
       {learningNavigation && <><p className={styles.eyebrow}>{learningNavigation.chapterTitle} · Exercise {learningNavigation.number}</p><h1>{learningNavigation.title}</h1></>}
       <h2 className={learningNavigation ? styles.objective : "text-lg font-semibold"}>{puzzle.learning?.objective ?? "Find the better move"}</h2>

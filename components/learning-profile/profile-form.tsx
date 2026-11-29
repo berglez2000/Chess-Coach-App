@@ -32,7 +32,7 @@ export function LearningProfileForm({ initial, resources }: { initial: SavedProf
   return <section className="mt-8">
     <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">{stage === "edit" ? "Your goals and study time" : stage === "review" ? "Review your answers" : "Your saved learning profile"}</h2>
     {error && <p role="alert" aria-label="Learning profile feedback" className="mt-4 rounded-lg border border-[var(--status-error)] bg-[var(--status-error-bg)] p-3">{error}</p>}
-    {stage === "edit" ? <form className="mt-6 space-y-6" onSubmit={e => {
+    {stage === "edit" ? <form className="mt-6 grid items-start gap-6 3xl:grid-cols-2 4xl:grid-cols-3" onSubmit={e => {
       e.preventDefault(); const result = answersSchema.safeParse(answers);
       if (!result.success) { setError(result.error.issues.map(issue => `${({ goals: "Main goals", weaknesses: "Weak areas", availability: "Study days and time", activities: "Preferred activities", ratingPlatform: "Rating platform" } as Record<string, string>)[String(issue.path[0])] ?? "Your answers"}: ${issue.message}`).join(" ")); return; }
       setAnswers(result.data); go("review");
@@ -73,7 +73,7 @@ export function LearningProfileForm({ initial, resources }: { initial: SavedProf
         <label className="mt-4 block">Other resources<textarea className={inputClass} rows={3} maxLength={1000} value={answers.otherResources} onChange={e => change("otherResources", e.target.value)} /></label>
       </fieldset>
       <label className="block font-semibold">10. Current focus (optional)<textarea className={inputClass} rows={3} maxLength={1000} value={answers.focus} onChange={e => change("focus", e.target.value)} /></label>
-      <div className="flex flex-wrap gap-4"><button type="submit" className={buttonClass}>Review answers</button>{saved && <button type="button" className="underline" onClick={() => { setAnswers(saved.answers); go("saved"); }}>Cancel changes</button>}</div>
+      <div className="col-span-full flex flex-wrap gap-4"><button type="submit" className={buttonClass}>Review answers</button>{saved && <button type="button" className="underline" onClick={() => { setAnswers(saved.answers); go("saved"); }}>Cancel changes</button>}</div>
     </form> : <div className="mt-6 space-y-5">
       {stage === "saved" && <p role="status" className="rounded-lg bg-[var(--green-subtle)] p-3">Learning profile saved. You can update it anytime.</p>}
       <p className="rounded-xl border p-4">You have <strong>{minutes} minutes across {answers.availability.length} study {answers.availability.length === 1 ? "day" : "days"}</strong> each week. Your goals: {answers.goals.join(", ")}. You prefer {answers.activities.join(", ").toLowerCase()}.</p>

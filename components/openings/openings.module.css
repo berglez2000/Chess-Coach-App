@@ -28,6 +28,22 @@
 
 .boardCard { padding: 16px; }
 @media(max-width:767px) { .boardCard { padding: 8px; } }
+/* Very wide screens: the board grows to the window height and sits mid-page, with its controls on the left and the panels on the right. */
+@media(min-width:2000px) {
+  .layout { --board-fit: clamp(560px, min(calc(100dvh - 296px), calc(100vw - 1150px)), 1280px); grid-template-columns: minmax(0,1fr) minmax(360px, calc((100% - var(--board-fit) - 72px) / 2)); }
+  .boardCard { display: grid; grid-template-columns: minmax(0,1fr) var(--board-fit); grid-template-rows: repeat(14, auto) 1fr; gap: 16px 20px; }
+  .moveBoard { display: contents; }
+  .boardCard > *, .moveBoard > * { grid-column: 1; }
+  .boardCard [data-board] { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+  /* Opening overview: board, description and variations, then videos and games, side by side. */
+  .overview { --board-fit: clamp(560px, min(calc(100dvh - 330px), calc(100vw - 1300px)), 1280px); grid-template-columns: calc(var(--board-fit) + 34px) minmax(0,1fr) minmax(0,1fr); grid-template-rows: auto auto 1fr; align-items: start; }
+  .overview > * { grid-column: 3; }
+  .overview > .actions { grid-column: 1 / -1; }
+  .overview > .layout { display: contents; }
+  .overview > .layout > * { grid-row: 2 / -1; }
+  .overview > .layout > .boardCard { display: block; grid-column: 1; }
+  .overview > .layout > :last-child { grid-column: 2; }
+}
 
 /* ---- Openings index ---- */
 .header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }

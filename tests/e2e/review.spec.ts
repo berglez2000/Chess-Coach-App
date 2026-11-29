@@ -65,6 +65,9 @@ for (const color of ["WHITE", "BLACK"] as const) {
     ids.push(id);
     await expect(page.getByRole("region", { name: "Game analysis" })).toContainText("AI service error. Engine review is available. Please retry.");
     await expect(page.getByText("Saved analysis: 10 of 10 moves.", { exact: true })).toBeVisible();
+    // The synthetic engine has every mover lose 50cp from +25, so both players rate the same.
+    for (const side of ["White", "Black"]) await expect(page.getByRole("group", { name: `${side} accuracy` })).toContainText("82.3%");
+    await expect(page.getByRole("group", { name: `${color === "WHITE" ? "White" : "Black"} accuracy` })).toContainText("(you)");
     await expect(page.getByRole("img", { name: `Game position, ${color === "WHITE" ? "White" : "Black"} at the bottom` })).toBeVisible();
     const engineBefore = engineRows(id);
     expect(engineBefore).toHaveLength(10);

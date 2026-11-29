@@ -195,3 +195,26 @@ it("switches review tabs by keyboard without advancing replay", () => {
   expect(screen.getByRole("region", { name: "Engine analysis" })).toBeVisible();
   expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Engine");
 });
+
+it("shows both players' accuracy once every move is analyzed", () => {
+  const game = parsePgn(pgn);
+  // White-perspective centipawns of each position: Black gives up ground on moves 2 and 4.
+  const cps = [20, 20, 20, 20, 150, 150, 150, 150, 400, 400, 400];
+  const evaluation = (value: number) => ({ perspective: "WHITE" as const, score: { kind: "cp" as const, value, bound: "exact" as const }, depth: 12, pv: [] });
+  const analyzed = { ...game, moves: game.moves.map((move, index) => ({ ...move, analysis: { before: evaluation(cps[index]), after: evaluation(cps[index + 1]),
+    quality: "normal" as const, reason: "cp_loss", cpLoss: 0, bestMoveSan: null, pvSan: [], runId: "run", analyzedAt: "2026-01-01T00:00:00.000Z" } })) };
+  const { unmount } = render(<GameReview game={analyzed} userColor="WHITE" status="ENGINE_COMPLETED" />);
+  const white = screen.getByRole("group", { name: "White accuracy" });
+  expect(white).toHaveTextContent("Aljaz (you)");
+  expect(white).toHaveTextContent("100.0%");
+  const black = screen.getByRole("group", { name: "Black accuracy" });
+  expect(black).toHaveTextContent("Opponent");
+  expect(black).not.toHaveTextContent("(you)");
+  expect(Number(within(black).getByText(/%$/).textContent!.slice(0, -1))).toBeLessThan(90);
+  expect(screen.getByText(/^White 100\.0% · Black \d+\.\d%$/)).toBeVisible();
+  unmount();
+  // A partly analyzed game would rate only the moves reached so far, so it shows no accuracy.
+  render(<GameReview game={{ ...analyzed, moves: analyzed.moves.map((move, index) => index < 9 ? move : { ...move, analysis: null }) }} userColor="WHITE" status="ENGINE_RUNNING" />);
+  expect(screen.queryByRole("group", { name: "White accuracy" })).toBeNull();
+  expect(screen.queryByText("Accuracy:")).toBeNull();
+});

@@ -3,7 +3,8 @@
 .header h1 { font-size: clamp(21px, 2.4vw, 28px); }
 .status { display: inline-flex; margin-top: 16px; padding: 5px 10px; border-radius: 6px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
 .status[data-complete="true"] { background: var(--green-subtle); }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; border: 1px solid var(--border-light); border-top: 0; border-radius: 0 0 16px 16px; overflow: hidden; }
+/* The board stops growing once it fills the window height; the panel takes the remaining width. */
+.layout { display: grid; grid-template-columns: minmax(0, max(776px, calc(100dvh - 230px))) minmax(360px, 1fr); border: 1px solid var(--border-light); border-top: 0; border-radius: 0 0 16px 16px; overflow: hidden; }
 .boardPanel { min-width: 0; padding: 24px; }
 .keyMoment { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; padding: 12px; background: var(--green-subtle); border: 1px solid var(--border); border-radius: 10px; }
 .keyMoment button { padding: 8px 12px; border-radius: 6px; }
@@ -27,9 +28,27 @@
 .summaryHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
 .summaryHeading h3 { font-size: 17px; font-weight: 600; }
 .summaryHeading > span { font-size: 12px; color: var(--fg-3); }
+.accuracy { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.accuracy > div { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 16px; background: var(--surface-2); border-radius: 8px; font-size: 13px; font-weight: 600; }
+.accuracy small { display: block; color: var(--fg-3); font-size: 12px; font-weight: 400; }
+.accuracy strong { margin-left: 12px; font-size: 26px; font-variant-numeric: tabular-nums; }
 .qualities { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
 .qualities > div { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--surface-2); border-radius: 8px; }
 .qualities strong { font-size: 18px; }
 @media (max-width: 1199px) { .layout { grid-template-columns: minmax(0, 1fr) 320px; } .boardPanel { padding: 16px; } }
 @media (max-width: 1023px) { .layout { grid-template-columns: minmax(0, 1fr); } .sidePanel { border-left: 0; border-top: 1px solid var(--border-light); } .boardPanel { max-width: 660px; width: 100%; margin: auto; } }
 @media (max-width: 599px) { .header { padding: 18px 16px; } .boardPanel { padding: 12px; } .summary { padding: 16px; } .player { font-size: 12px; } .clock { font-size: 14px; padding: 4px 8px; } }
+
+/* Very wide screens: game details and coaching left of the board, moves and engine right of it, and the board as tall as the window allows. */
+.columns { --board-fit: clamp(560px, min(calc(100dvh - 330px), calc(100vw - 1300px)), 1280px); display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--board-fit) + 102px) minmax(0, 1fr); align-items: start; gap: 24px; }
+.columns .header, .columns .boardPanel, .panel { border: 1px solid var(--border-light); border-radius: 16px; }
+.columns .header h1 { font-size: 22px; overflow-wrap: anywhere; }
+.columns .boardPanel { background: var(--bg); }
+.side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); align-items: start; gap: 24px; min-width: 0; }
+.panel { min-width: 0; background: var(--surface); overflow: hidden; }
+.panel > div, .panel > section { border: 0; border-radius: 0; margin-top: 0; }
+.panel .keyMoment { margin: 18px 18px 0; border: 1px solid var(--border); border-radius: 10px; }
+.panel .moves { border-top: 0 !important; }
+.panel .moves > div:last-child { max-height: max(350px, calc(100dvh - 420px)); }
+.below { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); align-items: start; gap: 24px; }
+.below > * { margin-top: 0 !important; }

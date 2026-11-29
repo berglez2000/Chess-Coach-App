@@ -27,7 +27,7 @@ export function MoveBoard({ content, moves, onPlay, disabled = false, sound, onF
     }
     return accepted;
   }
-  return <div className={styles.stack}>
+  return <div className={`${styles.stack} ${styles.moveBoard}`}>
     <ReplayBoard fen={fen} userColor={content.color} flipped={flipped} lastMove={moves.at(-1)} positionLabel="Opening" selectedSquare={selected?.fen === fen ? selected.square : null}
       onMove={disabled ? undefined : play} onSquareClick={disabled ? undefined : square => {
         const piece = chess.get(square as Parameters<typeof chess.get>[0]);

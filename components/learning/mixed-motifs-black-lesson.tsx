@@ -1,5 +1,5 @@
 export function MixedMotifsBlackLesson() {
-  return <details className="mt-6 rounded-xl border bg-[var(--surface)] p-4" open>
+  return <details className="mt-6 rounded-xl border bg-[var(--surface)] p-4 [&>p]:max-w-[110ch]" open>
     <summary className="cursor-pointer text-lg font-semibold">Study: Mixed motifs: Black</summary>
     <p className="mt-4">Black moves first in every exercise. Combine the tactical ideas from earlier chapters: a sacrifice can deflect a defender, clear a line, or draw the king into a fork or mating net.</p>
     <p className="mt-3">Start with checks, captures, and threats. Look for loose pieces, overloaded defenders, and weak back ranks. Calculate White’s reply before committing to the next move.</p>

@@ -29,11 +29,11 @@ const examples = [
 ];
 
 export function DoubleAttackLesson() {
-  return <details className="mt-6 rounded-xl border bg-[var(--surface)] p-4" open>
+  return <details className="mt-6 rounded-xl border bg-[var(--surface)] p-4 [&>p]:max-w-[110ch]" open>
     <summary className="cursor-pointer text-lg font-semibold">Study: Double attack</summary>
     <p className="mt-4">Winning material makes checkmate easier. A double attack creates two threats at once, often against undefended pieces. If the opponent can meet only one threat, you gain material on the next move.</p>
     <p className="mt-3">Look for loose pieces and vulnerable kings. Knights are especially effective because their attacks can be difficult to anticipate. Always check whether the opponent can defend both targets or create a stronger threat.</p>
-    <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 3xl:grid-cols-4 5xl:grid-cols-6">
       {examples.map(example => <section key={example.title}>
         <h2 className="mb-3 font-semibold">{example.title}</h2>
         <div className="mx-auto w-full max-w-[300px]"><ReplayBoard fen={example.fen} userColor="WHITE" positionLabel={example.title} /></div>

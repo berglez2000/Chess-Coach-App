@@ -24,7 +24,7 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
   const playable = chapter.exercises.filter(e => e.published);
   const inProgress = playable.find(e => e.published!.progress[0]?.state === "SOLVING" && !e.published!.progress[0]?.completedAt && e.published!.progress.length);
   const next = inProgress ?? playable.find(e => !e.published!.progress[0]?.completedAt) ?? playable[0];
-  return <main id="main-content" className="mx-auto max-w-[1100px] px-4 py-8 sm:px-8">
+  return <main id="main-content" className="px-4 py-8 sm:px-8 4xl:px-14">
     <Link className="text-sm underline" href={`/learning/${material.id}`}>{material.title}</Link><h1 className="mt-4 text-3xl font-semibold">{chapter.title}</h1>
     {material.title === "1001 chess exercises for beginners" && chapter.title === "Double attack" && <DoubleAttackLesson />}
     {material.title === "1001 chess exercises for beginners" && chapter.title === "Discovered attack" && <DiscoveredAttackLesson />}
@@ -41,7 +41,7 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
     {material.title === "1001 chess exercises for beginners" && chapter.title === "Curiosities" && <CuriositiesLesson />}
     <p className="mt-3 text-sm">{playable.filter(e => e.published!.progress[0]?.completedAt).length} / {playable.length} current exercises completed</p>
     {next ? <Link className="mt-4 inline-block font-semibold underline" href={`/learning/exercises/${next.id}`}>{playable.every(e => e.published!.progress[0]?.completedAt) ? "Repeat chapter practice" : "Resume chapter"}</Link> : <p className="mt-4">No published exercises to practice yet.</p>}
-    <ol className="mt-6 space-y-4">{chapter.exercises.map(exercise => <li key={exercise.id} className="rounded-xl border bg-[var(--surface)] p-4">
+    <ol className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(100%,420px),1fr))] gap-4">{chapter.exercises.map(exercise => <li key={exercise.id} className="rounded-xl border bg-[var(--surface)] p-4">
       {exercise.published ? <Link className="font-semibold underline" href={`/learning/exercises/${exercise.id}`}>{exercise.number}. {exercise.title}</Link> : <p className="font-semibold">{exercise.number}. {exercise.title}</p>}
       <p className="mt-2 text-sm">{exercise.published?.progress[0]?.completedAt ? `Completed · ${exercise.published.progress[0].completionAssisted ? "Assisted" : "Unassisted"}` : exercise.published ? `Revision ${exercise.published.version} · ${exercise.published.progress.length ? "In progress" : "Not started"}` : "Draft · not available for practice"}</p>
       {editable && <><p className="mt-2 text-sm">Authoring: {exercise.status}{exercise.published && exercise.status !== "PUBLISHED" ? " · prior published revision remains playable" : ""}</p><Link className="mt-2 inline-block text-sm underline" href={`/learning/exercises/${exercise.id}/edit`}>Edit exercise</Link></>}

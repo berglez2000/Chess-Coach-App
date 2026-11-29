@@ -54,7 +54,7 @@ export function ReplayWorkspace({ initialSession }: { initialSession: ReplayDto 
         <p>{puzzle.progress.state === "REVEALED" ? "Solution revealed." : puzzle.progress.assisted ? "Solved with assistance." : session.mistakes ? "You found the improvement after retrying." : "You found the improvement first try without hints."}</p>
         {comparison.explanation && <p>{comparison.explanation}</p>}{comparison.lesson && <p className="text-sm">{comparison.lesson}</p>}
         <button className="underline text-sm" onClick={() => setInspectOriginal(value => !value)}>{inspectOriginal ? "Hide original position" : "Inspect original move"}</button>
-        {inspectOriginal && <ReplayBoard fen={comparison.original.fen} userColor={puzzle.playerColor} lastMove={comparison.original.uci} positionLabel="Your original move" />}
+        {inspectOriginal && <div className="max-w-[560px]"><ReplayBoard fen={comparison.original.fen} userColor={puzzle.playerColor} lastMove={comparison.original.uci} positionLabel="Your original move" /></div>}
         <Link className="block text-sm underline" href={`/games/${comparison.gameId}?ply=${comparison.sourcePly}`}>Open source review</Link>
       </section>,
       navigation: <><button className="rounded-lg bg-[var(--green)] px-4 py-3 font-semibold text-[var(--on-green)] disabled:opacity-50" disabled={pending || uncertain || solverBusy} onClick={() => advance(puzzle.progress.state === "SOLVING" ? "SKIP" : "NEXT")}>{puzzle.progress.state === "SOLVING" ? "Skip challenge" : session.index + 1 === session.total ? "Finish session" : "Next challenge →"}</button><Link className="underline" href="/replay">Save and return to practice library</Link></> }} />}

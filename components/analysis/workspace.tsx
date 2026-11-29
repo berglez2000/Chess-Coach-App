@@ -37,7 +37,7 @@ export function AnalysisWorkspace() {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Enter a legal starting FEN."); }
   }
   return <div className={styles.layout}>
-    <section className={`${styles.card} ${styles.stack}`} aria-label="Analysis board">
+    <section className={`${styles.card} ${styles.stack} ${styles.boardCard}`} aria-label="Analysis board">
       <ReplayBoard fen={fen} userColor="WHITE" flipped={flipped} positionLabel="Analysis" lastMove={moves[cursor - 1]} selectedSquare={selected?.fen === fen ? selected.square : null} onMove={play} onSquareClick={square => { if (board.get(square as Parameters<typeof board.get>[0])?.color === board.turn()) setSelected({ fen, square }); else if (selected?.fen === fen) play(selected.square, square); }} />
       <p role="status" aria-label="Board status" className={styles.muted}>{board.isCheckmate() ? "Checkmate" : board.isStalemate() ? "Stalemate" : board.isDraw() ? "Draw" : `${board.turn() === "w" ? "White" : "Black"} to move${board.isCheck() ? " · Check" : ""}`}</p>
       <div className={styles.actions}><button className={styles.button} disabled={!cursor} onClick={() => navigate(0)}>Start</button><button className={styles.button} disabled={!cursor} onClick={() => navigate(cursor - 1)}>Previous</button><button className={styles.button} disabled={cursor === moves.length} onClick={() => navigate(cursor + 1)}>Next</button><button className={styles.button} disabled={cursor === moves.length} onClick={() => navigate(moves.length)}>End</button><button className={styles.button} onClick={() => { setMoves([]); navigate(0); }}>Reset variation</button></div>

@@ -40,7 +40,7 @@ export function ExerciseEditor({ chapterId, initial, books }: { chapterId: strin
       setMessage(kind === "validate" ? "Validated. You can publish this exercise." : "Published. This revision is ready for practice."); if (kind === "publish") router.refresh();
     } catch (error) { setError((error as Error).message); } finally { lock.current = false; setPending(false); }
   }
-  return <form className="mt-6 grid gap-6 lg:grid-cols-2" onSubmit={async event => {
+  return <form className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,min(50%,max(480px,calc(100dvh_-_260px))))_minmax(0,1fr)]" onSubmit={async event => {
     event.preventDefault(); if (lock.current) return; lock.current = true; setPending(true); setError("");
     const data = new FormData(event.currentTarget);
     try { const result = await send({ kind: "exercise", id: savedId, expectedRevision: revision, chapterId, number: data.get("number"), title: data.get("title"), order: Number(data.get("order")), archived: data.get("archived") === "on", content });

@@ -28,4 +28,14 @@
 .move[aria-pressed=true] { background: var(--green-subtle); border-color: var(--green); }
 .fen { overflow-wrap: anywhere; font-size: 11px; color: var(--fg-3); }
 @media(max-width:1199px) { .layout { grid-template-columns: 1fr; } }
+/* Very wide screens: the board grows to the window height and sits mid-page, with its controls on the left and the panel on the right. */
+@media(min-width:2000px) {
+  .layout { --board-fit: clamp(560px, min(calc(100dvh - 296px), calc(100vw - 1150px)), 1280px); grid-template-columns: minmax(0,1fr) minmax(360px, calc((100% - var(--board-fit) - 80px) / 2)); }
+  .boardCard { grid-template-columns: minmax(0,1fr) var(--board-fit); grid-template-rows: repeat(14, auto) 1fr; column-gap: 20px; }
+  .boardCard > * { grid-column: 1; }
+  .boardCard > [data-board] { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+  /* Play settings: the short selects pair up; everything else keeps the full width. */
+  .settings { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .settings > :not(.limit) { grid-column: 1 / -1; }
+}
 @media(max-width:767px) { .card { padding: 8px; } .panel { padding: 16px; } }

@@ -22,7 +22,7 @@
 .sectionTitle:focus-visible { outline: 2px solid var(--green); outline-offset: 5px; border-radius: var(--r-sm); }
 .planTitle { font-size: 20px; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .summary { margin-top: 20px; }
-.schedule { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.schedule { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
 .day { min-width: 0; border: 1px solid var(--border-light); border-radius: var(--r-lg); overflow: hidden; }
 .dayHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border-light); background: var(--surface-2); font-size: 14px; font-weight: 600; }
 .duration { padding: 3px 8px; border-radius: 999px; background: var(--surface); font-size: 11px; font-weight: 500; color: var(--fg-2); }
@@ -53,6 +53,12 @@
 .budgets { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 16px; border: 1px solid var(--border-light); border-radius: var(--r-md); background: var(--surface-2); font-size: 12px; line-height: 1.6; color: var(--fg-2); list-style: none; }
 .editor button:focus-visible, .editor a:focus-visible, .details summary:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 @media (max-width: 900px) { .schedule { grid-template-columns: minmax(0, 1fr); } }
+/* Wide screens: setup stays in a side column while plans take the rest. */
+@media (min-width: 1800px) {
+  .editor { grid-template-columns: minmax(360px, 520px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; }
+  .editor > * { grid-column: 2; }
+  .editor > .setup { grid-column: 1; grid-row: 1 / -1; }
+}
 @media (max-width: 600px) {
   .editor { margin-top: 24px; gap: 20px; }
   .setup, .plan { padding: 20px; }

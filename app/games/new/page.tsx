@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Import a game | Chess Coach" };
 export default async function NewGamePage() {
   await requireUser();
   return (
-    <main id="main-content" className={shared.page}>
+    <main id="main-content" className={`${shared.page} ${shared.narrow}`}>
       <nav className={shared.breadcrumb} aria-label="Breadcrumb"><Link href="/games">Your games</Link><span aria-hidden="true">/</span><span>Import game</span></nav>
       <header>
 

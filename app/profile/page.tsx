@@ -8,7 +8,7 @@ export const metadata = { title: "Your account | Chess Coach" };
 export default async function ProfilePage() {
   const user = await requireUser();
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase() || "?";
-  return <SimplePage title="Your account" description="Your profile, learning preferences, and account security in one place.">
+  return <SimplePage narrow title="Your account" description="Your profile, learning preferences, and account security in one place.">
     <div className={styles.grid}>
       <div className={styles.stack}>
         <section className={styles.card} aria-labelledby="account-details-heading">

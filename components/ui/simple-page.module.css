@@ -1,5 +1,6 @@
-.page { max-width: 1040px; margin: 0 auto; padding: 32px 40px 64px; }
-.wide { max-width: 1360px; }
+/* Pages fill the window; blocks inside decide how wide they read well. */
+.page { padding: 32px var(--page-gutter) 64px; }
+.narrow { max-width: calc(1560px + 2 * var(--page-gutter)); margin: 0 auto; }
 .breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; font-size: 12.5px; color: var(--fg-3); }
 .breadcrumb a { text-decoration: none; }
 .breadcrumb a:hover { color: var(--fg); }
@@ -8,7 +9,7 @@
 .description { margin: 8px 0 0; max-width: 560px; font-size: 14.5px; line-height: 1.6; color: var(--fg-3); }
 .content { margin-top: 28px; }
 .card { padding: 24px; border: 1px solid var(--border-light); border-radius: var(--r-xl); background: var(--surface); min-width: 0; }
-.settingsCard { max-width: 720px; }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 760px)); align-items: start; gap: 20px; }
 .cardTitle { font-size: 16px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .hint { font-size: 13px; line-height: 1.6; color: var(--fg-3); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 20px; }

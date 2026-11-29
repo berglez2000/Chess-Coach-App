@@ -11,3 +11,8 @@
 .activityEntry time { color: var(--fg-3); font-variant-numeric: tabular-nums; }
 .moves { display: flex; flex-wrap: wrap; gap: 8px 12px; list-style: none; padding: 0; max-height: 220px; overflow-y: auto; font-size: 14px; }
 @media (max-width: 850px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+/* Wide screens: the board grows only until it fills the window height; the panels share the rest in columns. */
+@media (min-width: 1600px) {
+  .layout { grid-template-columns: minmax(0, max(720px, min(1280px, calc(100dvh - 260px)))) minmax(300px, 1fr); }
+  .panels { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); align-items: start; }
+}

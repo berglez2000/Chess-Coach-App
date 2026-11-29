@@ -5,6 +5,7 @@ import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChessColor } from "@/types/game";
 import type { AnalysisStatus, ReviewGame } from "@/types/saved-game";
+import { gameAccuracy } from "@/lib/analysis/accuracy";
 import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
 import { ExplorationBoard } from "@/components/chess/exploration-board";
 import { PracticeBoard } from "@/components/chess/practice-board";
@@ -17,6 +18,7 @@ import { MoveQualityBadge } from "./move-quality-badge";
 import { CoachingPanel } from "./coaching-panel";
 import { CoachingSummaryPanel } from "./coaching-summary-panel";
 import { NoteEditor } from "./note-editor";
+import { useMediaQuery } from "@/components/ui/use-media-query";
 
 /** Mount a fresh review for each imported game. Selected ply owns all replay state. Notes can be written only for a saved game (`gameId`). */
 export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: { game: ReviewGame; gameId?: string; userColor: ChessColor; status: AnalysisStatus; initialPly?: number }) {
@@ -32,6 +34,8 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
   const [tab, setTab] = useState("coaching");
   const [filter, setFilter] = useState("all");
   const [flipped, setFlipped] = useState(false);
+  // Very wide screens have room for every panel at once: game details and coaching left of the board, moves and engine right of it.
+  const wide = useMediaQuery("(min-width: 2000px)");
   const selectedMove = selectedPly === 0 ? null : game.moves[selectedPly - 1];
   const analysis = selectedPly === 0 ? game.moves[0]?.analysis : selectedMove?.analysis;
   let previewFen: string | null = null;
@@ -50,6 +54,8 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
   const analyzed = game.moves.filter(move => move.analysis);
   const critical = analyzed.filter(move => move.analysis?.quality === "mistake" || move.analysis?.quality === "blunder" || move.analysis?.quality === "inaccuracy");
   const mixedRuns = new Set(analyzed.map(move => move.analysis!.runId)).size > 1;
+  // A partly analyzed game would rate only the moves reached so far.
+  const accuracy = useMemo(() => game.moves.length > 0 && game.moves.every(move => move.analysis) ? gameAccuracy(game.moves) : null, [game.moves]);
   const select = useCallback((ply: number) => {
     const next = Math.max(0, Math.min(total, ply));
     if (next !== selectedPly || preview) {
@@ -123,8 +129,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
   const userMoves = game.moves.filter(move => move.color === userColor);
   const nextCritical = critical.find(move => move.ply > selectedPly) ?? critical[0];
 
-  return (
-    <section className={styles.review} aria-labelledby="review-heading">
+  const header = (
       <header className={styles.header}>
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg-3)]">Game review</p>
       <h1 id="review-heading" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{metadata.whiteName ?? "White"} <span className="font-normal text-[var(--fg-3)]">vs.</span> {metadata.blackName ?? "Black"}</h1>
@@ -135,6 +140,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
         {(openingName || metadata.eco) && <div><dt className="inline font-semibold">Opening: </dt><dd className="inline">{details.openingUrl && openingName ? <a href={details.openingUrl} target="_blank" rel="noopener noreferrer" className="underline">{openingName}</a> : openingName}{metadata.eco ? `${openingName ? " " : ""}(${metadata.eco})` : ""}</dd></div>}
         {metadata.timeControl && <div><dt className="inline font-semibold">Time control: </dt><dd className="inline">{timeLabel}</dd></div>}
         <div><dt className="inline font-semibold">Length: </dt><dd className="inline">{Math.ceil(total / 2)} moves{durationLabel ? ` · ${durationLabel}` : ""}</dd></div>
+        {accuracy && <div><dt className="inline font-semibold">Accuracy: </dt><dd className="inline">{(["WHITE", "BLACK"] as const).flatMap(color => accuracy[color] === null ? [] : [`${color === "WHITE" ? "White" : "Black"} ${accuracy[color].toFixed(1)}%`]).join(" · ")}</dd></div>}
         {ratingGap !== null && <div><dt className="inline font-semibold">Rating gap: </dt><dd className="inline">{ratingGap === 0 ? "Even" : `Opponent ${ratingGap > 0 ? "+" : "−"}${Math.abs(ratingGap)}`}</dd></div>}
         {(metadata.event || details.sourceSite) && <div><dt className="inline font-semibold">Event: </dt><dd className="inline">{[metadata.event, details.sourceSite].filter(Boolean).join(" · ")}</dd></div>}
         {details.gameUrl && <div><dt className="sr-only">Original game</dt><dd className="inline"><a href={details.gameUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline">View original game ↗</a></dd></div>}
@@ -143,15 +149,16 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
       {mixedRuns && <p className="mt-2 text-sm">These results include multiple analysis runs. A retry may still be incomplete.</p>}
       {gameId && <div className="mt-4"><NoteEditor gameId={gameId} ply={null} subject="this game" note={gameNote} onSaved={setGameNote} /></div>}
       </header>
-      <div className={styles.layout}>
-        <div className={styles.boardPanel}>
-      {critical.length > 0 && <div className={styles.keyMoment}>
+  );
+  const keyMoment = critical.length > 0 && <div className={styles.keyMoment}>
         <button type="button" className="rounded-xl bg-[var(--green)] px-5 py-3 text-sm font-semibold text-[var(--on-green)] hover:bg-[var(--green-hover)]" onClick={() => { setFilter("all"); select(nextCritical.ply); }}>
           {selectedPly === 0 ? "Review key moments" : "Next key moment"} →
         </button>
         <span className="text-sm text-[var(--fg-3)]">{critical.length} moments to learn from · Both players</span>
-      </div>}
-
+      </div>;
+  const boardPanel = (
+        <div className={styles.boardPanel}>
+          {!wide && keyMoment}
           {practice ? <PracticeBoard key={practice} startFen={practice} userColor={userColor} flipped={flipped} onSound={play} onExit={() => setPractice(null)} />
           : exploration ? <ExplorationBoard key={exploration} startFen={exploration} userColor={userColor} flipped={flipped} onExit={() => setExploration(null)} /> : <>
           {player(whiteBottom ? "BLACK" : "WHITE")}
@@ -185,22 +192,10 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
             <button type="button" className={buttonClass} onClick={toggleMuted} aria-pressed={muted} aria-label="Mute sounds">Sound: {muted ? "off" : "on"}</button>
           </nav>
         </div>
-        <div className={styles.sidePanel}>
-          <div className={styles.tabs} role="tablist" aria-label="Review panels">
-            {["coaching", "moves", "engine"].map(name => <button key={name} type="button" role="tab" id={`review-tab-${name}`} aria-selected={tab === name} aria-controls="review-tab-panel" tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)} onKeyDown={event => {
-              const names = ["coaching", "moves", "engine"];
-              if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-                event.preventDefault(); event.stopPropagation();
-                const index = event.key === "Home" ? 0 : event.key === "End" ? 2 : (names.indexOf(name) + (event.key === "ArrowRight" ? 1 : 2)) % 3;
-                setTab(names[index]); document.getElementById(`review-tab-${names[index]}`)?.focus();
-              }
-            }}>{name[0].toUpperCase() + name.slice(1)}</button>)}
-          </div>
-          <div id="review-tab-panel" role="tabpanel" aria-labelledby={`review-tab-${tab}`} className={styles.panelContent}>
-          {tab === "engine" && !away && <><EnginePanel initial={selectedPly === 0} analysis={analysis} /><PositionAnalysisPanel position={preview ? { startFen: fen, moves: [] } : { startFen: game.initialFen, moves: game.moves.slice(0, selectedPly).map(move => move.uci) }} whiteBottom={whiteBottom} /></>}
-          {tab === "engine" && away && <p className="p-5 text-sm">Return to review to see saved engine analysis.</p>}
-          {tab === "coaching" && <>
-          {away ? <p className="rounded-2xl bg-[var(--surface)] p-5 text-sm">{practice ? "Recorded evaluations and coaching are hidden while you play against the engine. Select a game move to leave the practice game, or return to review to restore your selected position." : "Recorded evaluations and coaching are hidden during exploration. Select a game move to leave the variation, or return to review to restore your selected position."}</p> : <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+  );
+  const enginePanels = away ? <p className="p-5 text-sm">Return to review to see saved engine analysis.</p>
+    : <><EnginePanel initial={selectedPly === 0} analysis={analysis} /><PositionAnalysisPanel position={preview ? { startFen: fen, moves: [] } : { startFen: game.initialFen, moves: game.moves.slice(0, selectedPly).map(move => move.uci) }} whiteBottom={whiteBottom} /></>;
+  const coaching = away ? <p className="rounded-2xl bg-[var(--surface)] p-5 text-sm">{practice ? "Recorded evaluations and coaching are hidden while you play against the engine. Select a game move to leave the practice game, or return to review to restore your selected position." : "Recorded evaluations and coaching are hidden during exploration. Select a game move to leave the variation, or return to review to restore your selected position."}</p> : <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-xs font-semibold uppercase tracking-widest text-[var(--fg-3)]">{selectedMove ? `What happened · ${selectedMove.moveNumber}${selectedMove.color === "WHITE" ? "." : "…"} ${selectedMove.san}` : "Your move-by-move guide"}</p>
             {selectedMove && (selectedMove.pgnAnnotation || selectedMove.pgnComment) && <p className="mt-3 rounded-lg bg-[var(--surface-2)] p-3 text-sm"><span className="font-semibold">From your PGN: </span>{selectedMove.pgnAnnotation && <span className="font-mono font-semibold">{selectedMove.san}{selectedMove.pgnAnnotation} </span>}{selectedMove.pgnComment}</p>}
             {selectedMove ? <CoachingPanel coaching={selectedMove.coaching} status={status} /> : <p className="mt-3 text-sm leading-relaxed">Select a move or review the key moments to see what happened, why it matters, and what to try next.</p>}
@@ -213,22 +208,68 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
               {previewFen && <button type="button" className={`${buttonClass} mt-2`} aria-pressed={preview} onClick={() => { if ((preview ? selectedMove?.fenAfter ?? game.initialFen : previewFen) !== fen) play(preview ? "" : analysis.bestMoveSan ?? ""); setPreview(value => !value); }}>{preview ? "Return to game" : "Show on board"}</button>}
             </div>}
 
-            <details className="mt-4 border-t border-[var(--border)] pt-4"><summary className="cursor-pointer text-sm font-medium">Engine details</summary><EnginePanel initial={selectedPly === 0} analysis={analysis} /></details>
-          </div>}
-          </>}
+            {/* The wide layout shows the engine panel beside the board instead. */}
+            {!wide && <details className="mt-4 border-t border-[var(--border)] pt-4"><summary className="cursor-pointer text-sm font-medium">Engine details</summary><EnginePanel initial={selectedPly === 0} analysis={analysis} /></details>}
+          </div>;
+  const moves = (
           <div className={styles.moves}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{away ? "Recorded game moves" : "Moves"}</h3><label className="text-sm"><span className="sr-only">Filter moves</span><select className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All moves</option><option value="inaccuracy">Inaccuracies</option><option value="mistake">Mistakes</option><option value="blunder">Blunders</option></select></label></div>
             {filteredMoves.length > 0 ? <MoveList moves={filteredMoves} notes={moveNotes} selectedPly={selectedPly} onSelect={select} /> : <p className="py-6 text-center text-sm text-[var(--fg-3)]">No moves match this filter.</p>}
           </div>
-          </div>
-        </div>
-      </div>
+  );
+  const summary = <>
       {!away && <section className={styles.summary} aria-label="Game summary">
         <div className={styles.summaryHeading}><h3>Game summary</h3><span>Your move quality as {userColor === "WHITE" ? "White" : "Black"}</span></div>
+        {accuracy && <div className={styles.accuracy}>{(["WHITE", "BLACK"] as const).map(color => accuracy[color] !== null && <div key={color} role="group" aria-label={`${color === "WHITE" ? "White" : "Black"} accuracy`}>
+          <span className={`${styles.avatar} ${color === "BLACK" ? styles.blackAvatar : ""}`} aria-hidden="true">{color === "WHITE" ? "W" : "B"}</span>
+          <span>{color === "WHITE" ? metadata.whiteName ?? "White" : metadata.blackName ?? "Black"}{color === userColor ? " (you)" : ""}<small>Accuracy</small></span>
+          <strong>{accuracy[color].toFixed(1)}%</strong>
+        </div>)}</div>}
+        {accuracy && <p className="mt-2 text-xs text-[var(--fg-3)]">Accuracy rates from 0 to 100 how well each player&apos;s moves kept their winning chances, according to the engine.</p>}
         <div className={styles.qualities}>{(["normal", "inaccuracy", "mistake", "blunder", "unknown", "pending"] as const).map(quality => <div key={quality}><MoveQualityBadge quality={quality === "pending" ? undefined : quality} showLabel /><strong>{userMoves.filter(move => (move.analysis?.quality ?? "pending") === quality).length}</strong></div>)}</div>
         {hasPgnAnnotations && <p className="mt-3 text-sm text-[var(--fg-2)]"><span className="font-semibold">PGN annotations: </span>{(["WHITE", "BLACK"] as const).map(color => `${color === "WHITE" ? metadata.whiteName ?? "White" : metadata.blackName ?? "Black"}: ${annotationCounts(color) || "none"}`).join(" — ")}</p>}
       </section>}
       {!away && <CoachingSummaryPanel coaching={game.coaching} moves={game.moves} status={status} onSelectPly={select} />}
+  </>;
+
+  if (wide) return (
+    <section className={`${styles.review} ${styles.columns}`} aria-labelledby="review-heading">
+      <div className={styles.side}>
+        {header}
+        <section className={styles.panel} aria-label="Coaching">{coaching}</section>
+      </div>
+      {boardPanel}
+      <div className={styles.side}>
+        <section className={styles.panel} aria-label="Moves">{keyMoment}{moves}</section>
+        <section className={styles.panel} aria-label="Engine">{enginePanels}</section>
+      </div>
+      <div className={styles.below}>{summary}</div>
+    </section>
+  );
+  return (
+    <section className={styles.review} aria-labelledby="review-heading">
+      {header}
+      <div className={styles.layout}>
+        {boardPanel}
+        <div className={styles.sidePanel}>
+          <div className={styles.tabs} role="tablist" aria-label="Review panels">
+            {["coaching", "moves", "engine"].map(name => <button key={name} type="button" role="tab" id={`review-tab-${name}`} aria-selected={tab === name} aria-controls="review-tab-panel" tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)} onKeyDown={event => {
+              const names = ["coaching", "moves", "engine"];
+              if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+                event.preventDefault(); event.stopPropagation();
+                const index = event.key === "Home" ? 0 : event.key === "End" ? 2 : (names.indexOf(name) + (event.key === "ArrowRight" ? 1 : 2)) % 3;
+                setTab(names[index]); document.getElementById(`review-tab-${names[index]}`)?.focus();
+              }
+            }}>{name[0].toUpperCase() + name.slice(1)}</button>)}
+          </div>
+          <div id="review-tab-panel" role="tabpanel" aria-labelledby={`review-tab-${tab}`} className={styles.panelContent}>
+          {tab === "engine" && enginePanels}
+          {tab === "coaching" && coaching}
+          {moves}
+          </div>
+        </div>
+      </div>
+      {summary}
     </section>
   );
 }

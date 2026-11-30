@@ -4,12 +4,14 @@ import { useState } from "react";
 import type { ChessColor } from "@/types/game";
 import { explorationFen, explorationPosition, exploreMove, type Exploration } from "@/lib/pgn/exploration";
 import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
+import { PlayerMaterial } from "./captured-pieces";
 import { ReplayBoard } from "./replay-board";
 
 const buttonClass = "rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-medium hover:bg-[var(--surface-2)] disabled:opacity-40";
 
-export function ExplorationBoard({ startFen, userColor, flipped, onExit }: {
-  startFen: string; userColor: ChessColor; flipped: boolean; onExit: () => void;
+/** Play both sides from a review position. Captures are counted from `gameStartFen`. */
+export function ExplorationBoard({ startFen, gameStartFen = startFen, userColor, flipped, onExit }: {
+  startFen: string; gameStartFen?: string; userColor: ChessColor; flipped: boolean; onExit: () => void;
 }) {
   const [variation, setVariation] = useState<Exploration>({ startFen, moves: [] });
   const [selected, setSelected] = useState<string | null>(null);
@@ -19,6 +21,9 @@ export function ExplorationBoard({ startFen, userColor, flipped, onExit }: {
   const chess = explorationPosition(variation);
   const terminal = chess.isCheckmate() ? "Checkmate" : chess.isStalemate() ? "Stalemate" : chess.isDraw() ? "Draw" : null;
   const turn = `${chess.turn() === "w" ? "White" : "Black"} to play${chess.isCheck() ? " · Check" : ""}`;
+  const fen = explorationFen(variation);
+  const top: ChessColor = (userColor === "WHITE") !== flipped ? "BLACK" : "WHITE";
+  const player = (color: ChessColor) => <PlayerMaterial name={color === "WHITE" ? "White" : "Black"} fen={fen} startFen={gameStartFen} color={color} />;
   function move(from: string, to: string, promote = promotion) {
     const next = exploreMove(variation, from, to, promote);
     setSelected(null);
@@ -36,13 +41,15 @@ export function ExplorationBoard({ startFen, userColor, flipped, onExit }: {
   }
   return <div className="min-w-0">
     <p className="mb-3 rounded-lg bg-[var(--green-subtle)] p-3 text-sm"><strong>Exploring a variation</strong> · Play both sides. Moves are temporary; saved analysis is hidden. Live analysis is available below when enabled.</p>
-    <ReplayBoard fen={explorationFen(variation)} userColor={userColor} flipped={flipped}
+    {player(top)}
+    <ReplayBoard fen={fen} userColor={userColor} flipped={flipped}
       lastMove={variation.moves.at(-1)} selectedSquare={selected} onMove={move}
       onSquareClick={square => {
         const piece = chess.get(square as Parameters<typeof chess.get>[0]);
         if (piece?.color === chess.turn()) { setSelected(square); setError(""); }
         else if (selected) move(selected, square);
       }} />
+    {player(top === "WHITE" ? "BLACK" : "WHITE")}
     <p role="status" aria-label="Variation status" className="mt-3 text-sm">{terminal ?? turn}</p>
     <p className="mt-2 text-sm">Drag a piece, or select its square and then its destination. Choose the promotion piece before moving a pawn to the last rank.</p>
     <label className="mt-3 block text-sm">Promotion piece <select className="rounded border p-2" value={promotion} onChange={e => setPromotion(e.target.value)}>

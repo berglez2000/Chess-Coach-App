@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Chess, DEFAULT_POSITION } from "chess.js";
 import { useHydrated } from "@/components/auth/use-hydrated";
+import { PlayerMaterial } from "@/components/chess/captured-pieces";
 import { ReplayBoard } from "@/components/chess/replay-board";
 import { PromotionPicker } from "@/components/chess/promotion-picker";
 import { useMoveSound } from "@/components/chess/use-move-sound";
@@ -87,13 +88,20 @@ export function PlayWorkspace({ endgame, initialProgress }: { endgame?: EndgameP
   }
   const result = resigned ? game?.color === "WHITE" ? "0-1" : "1-0" : board.isCheckmate() ? board.turn() === "w" ? "0-1" : "1-0" : board.isDraw() ? "1/2-1/2" : "*";
   const opponentName = (game?.opponent ?? opponent) === "maia" ? "Maia" : "Stockfish";
+  const humanColor = game?.color ?? color;
+  const top = (humanColor === "WHITE") !== flipped ? "BLACK" : "WHITE";
+  const player = (side: "WHITE" | "BLACK") => <PlayerMaterial name={`${side === humanColor ? "You" : opponentName} · ${side === "WHITE" ? "White" : "Black"}`} fen={fen} startFen={game?.startFen ?? endgame?.fen} color={side} />;
   function download() {
     board.header("Event", "Chess Coach practice", "White", game?.color === "WHITE" ? "Player" : opponentName, "Black", game?.color === "BLACK" ? "Player" : opponentName, "Result", result);
     const url = URL.createObjectURL(new Blob([board.pgn()], { type: "application/x-chess-pgn" }));
     const link = document.createElement("a"); link.href = url; link.download = `${opponentName.toLowerCase()}-practice.pgn`; link.click(); URL.revokeObjectURL(url);
   }
   return <div className={styles.layout}><section className={`${styles.card} ${styles.stack} ${styles.boardCard}`} aria-label={`${opponentName} game`}>
+    <div className={styles.board}>
+    {player(top)}
     <ReplayBoard fen={fen} userColor={game?.color ?? color} flipped={flipped} positionLabel={`${opponentName} play`} lastMove={game?.moves.at(-1)} selectedSquare={selected} onMove={canMove && !millennium ? play : undefined} onSquareClick={canMove && !millennium ? square => { if (board.get(square as Parameters<typeof board.get>[0])?.color === board.turn()) setSelected(square); else if (selected) play(selected, square); } : undefined} />
+    {player(top === "WHITE" ? "BLACK" : "WHITE")}
+    </div>
     <p role="status" aria-label="Game status">{!game ? "Choose your settings and start a game." : ended ? `${resigned ? "Resigned" : board.isCheckmate() ? "Checkmate" : board.isStalemate() ? "Stalemate" : "Draw"} · ${result}` : !persistence.ready ? "Saving practice · Play paused" : analysis ? "Analysis assistance enabled · Play paused" : paused ? "Play paused" : !physicalReady ? "Synchronize the physical board with the position shown" : thinking || !humanTurn ? `${opponentName} to move` : `Your turn${board.isCheck() ? " · Check" : ""}`}</p>
     <div className={styles.actions}><button className={styles.button} onClick={() => setFlipped(!flipped)}>Flip board</button><button className={styles.button} onClick={sound.toggleMuted}>{sound.muted ? "Unmute moves" : "Mute moves"}</button>
     {game && !ended && <><button className={styles.button} disabled={analysis || !persistence.ready} onClick={() => { request.current?.abort(); setThinking(false); setPaused(!paused); setRetry(retry + 1); }}>{paused ? "Resume / retry engine" : "Pause"}</button><button className={styles.button} disabled={!persistence.ready} onClick={() => { request.current?.abort(); setThinking(false); setResigned(true); setPromotion(null); }}>Resign</button></>}

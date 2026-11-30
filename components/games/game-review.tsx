@@ -10,6 +10,7 @@ import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
 import { ExplorationBoard } from "@/components/chess/exploration-board";
 import { PracticeBoard } from "@/components/chess/practice-board";
 import { ReplayBoard } from "@/components/chess/replay-board";
+import { CapturedPieces } from "@/components/chess/captured-pieces";
 import { useMoveSound } from "@/components/chess/use-move-sound";
 import { EvaluationBar } from "@/components/chess/evaluation-bar";
 import { EnginePanel } from "./engine-panel";
@@ -120,9 +121,10 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
     const seconds = clockAt(color);
     const rating = color === "WHITE" ? metadata.whiteRating : metadata.blackRating;
     const name = color === "WHITE" ? metadata.whiteName ?? "White" : metadata.blackName ?? "Black";
-    return <div className={styles.player} aria-label={`${color === "WHITE" ? "White" : "Black"} player`}>
+    return <div role="group" className={styles.player} aria-label={`${color === "WHITE" ? "White" : "Black"} player`}>
       <span className={`${styles.avatar} ${color === "BLACK" ? styles.blackAvatar : ""}`} aria-hidden="true">{color === "WHITE" ? "W" : "B"}</span>
       <strong>{name}</strong>{rating !== undefined && <span className={styles.rating}>({rating})</span>}
+      <CapturedPieces fen={fen} startFen={game.initialFen} color={color} />
       {seconds !== undefined && !preview && <span className={styles.clock} aria-label={`${name} clock`}>{seconds >= 3600 ? `${Math.floor(seconds / 3600)}:` : ""}{seconds >= 3600 ? String(Math.floor(seconds / 60) % 60).padStart(2, "0") : Math.floor(seconds / 60)}:{String(Math.floor(seconds % 60)).padStart(2, "0")}</span>}
     </div>;
   };
@@ -159,8 +161,8 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
   const boardPanel = (
         <div className={styles.boardPanel}>
           {!wide && keyMoment}
-          {practice ? <PracticeBoard key={practice} startFen={practice} userColor={userColor} flipped={flipped} onSound={play} onExit={() => setPractice(null)} />
-          : exploration ? <ExplorationBoard key={exploration} startFen={exploration} userColor={userColor} flipped={flipped} onExit={() => setExploration(null)} /> : <>
+          {practice ? <PracticeBoard key={practice} startFen={practice} gameStartFen={game.initialFen} userColor={userColor} flipped={flipped} onSound={play} onExit={() => setPractice(null)} />
+          : exploration ? <ExplorationBoard key={exploration} startFen={exploration} gameStartFen={game.initialFen} userColor={userColor} flipped={flipped} onExit={() => setExploration(null)} /> : <>
           {player(whiteBottom ? "BLACK" : "WHITE")}
           <div className="flex items-stretch gap-2 sm:gap-3">
             <EvaluationBar evaluation={preview ? null : selectedPly === 0 ? game.moves[0]?.analysis?.before : selectedMove?.analysis?.after}

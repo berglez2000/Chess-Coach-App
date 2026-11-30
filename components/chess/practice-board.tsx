@@ -4,15 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import type { ChessColor } from "@/types/game";
 import { explorationFen, explorationPosition } from "@/lib/pgn/exploration";
 import { DIFFICULTIES, type Difficulty } from "@/lib/play/contract";
+import { PlayerMaterial } from "./captured-pieces";
 import { PromotionPicker } from "./promotion-picker";
 import { ReplayBoard } from "./replay-board";
 
 const buttonClass = "rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-medium hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:cursor-not-allowed";
 const MOVE_LIMIT = 400;
 
-/** Play a review position on against Stockfish. The player keeps their game colour; nothing is saved. */
-export function PracticeBoard({ startFen, userColor, flipped, onSound, onExit }: {
-  startFen: string; userColor: ChessColor; flipped: boolean; onSound: (san: string, gameOver: boolean) => void; onExit: () => void;
+/** Play a review position on against Stockfish. The player keeps their game colour; nothing is saved. Captures are counted from `gameStartFen`. */
+export function PracticeBoard({ startFen, gameStartFen = startFen, userColor, flipped, onSound, onExit }: {
+  startFen: string; gameStartFen?: string; userColor: ChessColor; flipped: boolean; onSound: (san: string, gameOver: boolean) => void; onExit: () => void;
 }) {
   const [moves, setMoves] = useState<string[]>([]);
   const [difficulty, setDifficulty] = useState<Difficulty>("strong");
@@ -78,15 +79,20 @@ export function PracticeBoard({ startFen, userColor, flipped, onSound, onExit }:
   }
 
   const outcome = board.isCheckmate() ? (humanTurn ? "Checkmate · Stockfish won" : "Checkmate · You won") : board.isStalemate() ? "Stalemate · Draw" : "Draw";
+  const fen = explorationFen({ startFen, moves });
+  const top: ChessColor = (userColor === "WHITE") !== flipped ? "BLACK" : "WHITE";
+  const player = (color: ChessColor) => <PlayerMaterial name={`${color === userColor ? "You" : "Stockfish"} · ${color === "WHITE" ? "White" : "Black"}`} fen={fen} startFen={gameStartFen} color={color} />;
   const status = over ? outcome : full ? "Move limit reached" : error ? "Stockfish is paused" : humanTurn ? `Your turn${board.isCheck() ? " · Check" : ""}` : "Stockfish is thinking…";
   return <div className="min-w-0">
     <p className="mb-3 rounded-lg bg-[var(--green-subtle)] p-3 text-sm"><strong>Playing on against Stockfish</strong> · You are {userColor === "WHITE" ? "White" : "Black"}. This practice game is temporary and is not saved.</p>
-    <ReplayBoard fen={explorationFen({ startFen, moves })} userColor={userColor} flipped={flipped} positionLabel="Practice"
+    {player(top)}
+    <ReplayBoard fen={fen} userColor={userColor} flipped={flipped} positionLabel="Practice"
       lastMove={moves.at(-1)} selectedSquare={selected} onMove={canMove ? play : undefined}
       onSquareClick={canMove ? square => {
         if (board.get(square as Parameters<typeof board.get>[0])?.color === human) setSelected(square);
         else if (selected) play(selected, square);
       } : undefined} />
+    {player(top === "WHITE" ? "BLACK" : "WHITE")}
     {promotion && canMove && <PromotionPicker color={human} onCancel={() => setPromotion(null)} onChoose={piece => { play(promotion.from, promotion.to, piece); setPromotion(null); }} />}
     <p role="status" aria-label="Practice status" className="mt-3 text-sm font-medium">{status}</p>
     {error && !over && <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-sm text-[var(--status-error)]">

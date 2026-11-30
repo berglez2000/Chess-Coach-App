@@ -1,5 +1,7 @@
 .layout { display: grid; grid-template-columns: minmax(0,760px) minmax(280px,1fr); gap: 24px; align-items: start; }
 .stack { display: grid; gap: 16px; min-width: 0; }
+/* A board with a player line above and below it. */
+.board { display: grid; gap: 6px; min-width: 0; }
 .card, .panel { min-width: 0; padding: 20px; border: 1px solid var(--border-light); border-radius: 16px; background: var(--surface);  }
 .panel { display: grid; gap: 14px; margin-top: 16px; }
 .panel h2 { font-size: 18px; font-weight: 650; }
@@ -30,10 +32,12 @@
 @media(max-width:1199px) { .layout { grid-template-columns: 1fr; } }
 /* Very wide screens: the board grows to the window height and sits mid-page, with its controls on the left and the panel on the right. */
 @media(min-width:2000px) {
-  .layout { --board-fit: clamp(560px, min(calc(100dvh - 296px), calc(100vw - 1150px)), 1280px); grid-template-columns: minmax(0,1fr) minmax(360px, calc((100% - var(--board-fit) - 80px) / 2)); }
+  .layout { --board-fit: clamp(560px, min(calc(100dvh - 296px - var(--board-extra, 0px)), calc(100vw - 1150px)), 1280px); grid-template-columns: minmax(0,1fr) minmax(360px, calc((100% - var(--board-fit) - 80px) / 2)); }
   .boardCard { grid-template-columns: minmax(0,1fr) var(--board-fit); grid-template-rows: repeat(14, auto) 1fr; column-gap: 20px; }
   .boardCard > * { grid-column: 1; }
-  .boardCard > [data-board] { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+  .boardCard > [data-board], .boardCard > .board { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+  /* The player lines share the window height with the board. */
+  .layout:has(.board) { --board-extra: 68px; }
   /* Play settings: the short selects pair up; everything else keeps the full width. */
   .settings { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .settings > :not(.limit) { grid-column: 1 / -1; }

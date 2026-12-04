@@ -102,6 +102,25 @@ describe("PGN normalization", () => {
     expect(game.metadata.result).toBe("*");
   });
 
+  it("imports a lichess export with several comments per move", () => {
+    const pgn = fixture("lichess");
+    const game = parsePgn(pgn);
+    expect(game.pgn).toBe(pgn);
+    expect(game.moves.map((move) => move.san)).toEqual(["e4", "e5", "Nf3", "Qf6", "Bc4", "Bc5", "O-O"]);
+    expect(game.moves.map((move) => move.clockSeconds)).toEqual([600, 600, 599, 599, 594, 599, 583]);
+    expect(game.metadata).toMatchObject({
+      whiteName: "whiteplayer", blackName: "blackplayer", result: "1-0", whiteRating: 1386, blackRating: 1394,
+      openingName: "King's Pawn Game: McConnell Defense", eco: "C40", timeControl: "600+0", termination: "Normal",
+    });
+  });
+
+  it.each([
+    "1. e4 {a} {b} e5 *", "{a} {b} 1. e4 e5 *", "1. e4 {a} ; b\n e5 *", "1. e4 {a} $1 {b} e5 *",
+    "1. e4 (1. d4) {a} e5 *", "1. e4 e5 {a} {b} *",
+  ])("accepts comments in any order around moves, NAGs and variations (%#)", (pgn) => {
+    expect(parsePgn(pgn).moves.map((move) => move.san)).toEqual(["e4", "e5"]);
+  });
+
   it("preserves a supplied termination reason without inferring one", () => {
     expect(parsePgn('[Termination "resignation"]\n1. e4 e5 1-0').metadata.termination).toBe("resignation");
   });

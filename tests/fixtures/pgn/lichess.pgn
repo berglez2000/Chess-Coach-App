@@ -1,0 +1,24 @@
+[Event "rated rapid game"]
+[Site "https://lichess.org/game/abcdefgh"]
+[Date "2026.12.03"]
+[Round "-"]
+[White "whiteplayer"]
+[Black "blackplayer"]
+[Result "1-0"]
+[GameId "abcdefgh"]
+[UTCDate "2026.12.03"]
+[UTCTime "20:56:33"]
+[WhiteElo "1386"]
+[BlackElo "1394"]
+[WhiteRatingDiff "+12"]
+[BlackRatingDiff "-6"]
+[Variant "Standard"]
+[TimeControl "600+0"]
+[ECO "C40"]
+[Opening "King's Pawn Game: McConnell Defense"]
+[Termination "Normal"]
+[Annotator "lichess.org"]
+
+1. e4 { [%clk 0:10:00] } 1... e5 { [%clk 0:10:00] } 2. Nf3 { [%clk 0:09:59] } 2... Qf6 { [%clk 0:09:59] } { C40 King's Pawn Game: McConnell Defense } 3. Bc4 { [%clk 0:09:54] } 3... Bc5 { [%clk 0:09:59] } 4. O-O { [%clk 0:09:43] } { Black resigns. } 1-0
+
+

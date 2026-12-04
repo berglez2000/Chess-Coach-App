@@ -1,6 +1,6 @@
 import { PgnParseError } from "./error";
 
-/** Strip comments/RAVs only for boundary checks; chess.js still parses the PGN. */
+/** Headers, main-line moves and NAGs only: comments and RAVs become whitespace. */
 export function mainlineText(pgn: string): string {
   let depth = 0;
   let braceComment = false;

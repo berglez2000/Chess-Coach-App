@@ -26,7 +26,8 @@ export function parsePgn(input: string): ParsedGame {
     throw new PgnParseError("EMPTY_PGN", "Paste a PGN containing at least one move.");
   }
   const source = input.replace(/^\uFEFF/, "").trim();
-  let remaining = mainlineText(source).trim();
+  const mainline = mainlineText(source);
+  let remaining = mainline.trim();
   const headers: Record<string, string> = Object.create(null);
   const tag = /^\[\s*([A-Za-z]+)\s+"([^"\r\n]*)"\s*\]\s*/;
   while (remaining.startsWith("[")) {
@@ -60,9 +61,11 @@ export function parsePgn(input: string): ParsedGame {
     throw new PgnParseError("INVALID_PGN", 'A custom starting position requires both SetUp "1" and a valid FEN header.');
   }
 
+  // chess.js allows one comment per move and nothing after a variation, so exports
+  // with several (lichess: clock, then opening name) only load as bare main line.
   const chess = new Chess();
   try {
-    chess.loadPgn(source, { strict: true });
+    chess.loadPgn(mainline, { strict: true });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Invalid move in PGN:")) {
       throw new PgnParseError("ILLEGAL_MOVE", "PGN contains an illegal or unsupported move. Check the main-line SAN notation.");

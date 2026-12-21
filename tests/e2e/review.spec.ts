@@ -94,26 +94,32 @@ for (const color of ["WHITE", "BLACK"] as const) {
     await expectBoard(page, move.fenAfter);
     await expect(direct).toHaveAttribute("aria-current", "step");
     const coaching = page.getByRole("region", { name: "Coaching", exact: true });
+    // The coach gives its verdict and one sentence; the explanation and the line it follows wait for a click.
+    await expect(coaching).toContainText(`${move.san} is good`);
     await expect(coaching).toContainText(`Fixture lesson at ply ${move.ply}`);
-    await page.getByText("Engine details", { exact: true }).click();
+    await expect(coaching).not.toContainText("The supplied engine facts");
+    await page.getByRole("button", { name: "Explain", exact: true }).click();
+    await expect(coaching).toContainText(`The supplied engine facts identify a loss at ply ${move.ply}.`);
+    await expect(page.getByRole("navigation", { name: "What happens next" }).getByRole("button").first()).toHaveText(move.san);
+    await page.getByRole("button", { name: "Got it", exact: true }).click();
+    await expectBoard(page, move.fenAfter);
+    await page.getByRole("tab", { name: "Engine", exact: true }).click();
     await expect(page.getByRole("region", { name: "Engine analysis" })).toContainText("50 cp");
-    await expect(coaching).toContainText("position before the played move");
+    await page.getByRole("tab", { name: "Coaching", exact: true }).click();
 
     const ordinary = stored.moves.find(move => !move.coachingAnnotation)!;
     await page.getByRole("table", { name: "Game moves" }).getByRole("button", { name: new RegExp(`^${ordinary.moveNumber}\\. ${ordinary.color === "WHITE" ? "White" : "Black"} ${ordinary.san}`) }).click();
     await expectBoard(page, ordinary.fenAfter);
-    await expect(coaching).toContainText("This move has no coaching annotation");
+    await expect(coaching).toContainText(new RegExp(`${ordinary.san.replace("+", "\\+")} is (good|best)`));
     await expect(coaching).not.toContainText("Fixture lesson");
 
-    await page.getByLabel("Filter moves").selectOption("mistake");
     await direct.click();
-    await page.getByLabel("Filter moves").selectOption("all");
     await expectBoard(page, move.fenAfter);
     await expect(coaching).toContainText(`Fixture lesson at ply ${move.ply}`);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     await expectBoard(page, stored.initialFen);
     await page.getByText("Read full review", { exact: true }).click();
-    await page.getByRole("navigation", { name: "Annotated moments" }).getByRole("button", { name: `Go to move ${move.moveNumber}${color === "WHITE" ? "." : "…"} ${move.san} — mistake`, exact: true }).click();
+    await page.getByRole("navigation", { name: "Annotated moments" }).getByRole("button", { name: `Go to move ${move.moveNumber}${color === "WHITE" ? "." : "…"} ${move.san} — good`, exact: true }).click();
     await expectBoard(page, move.fenAfter);
     await expect(coaching).toContainText(`Fixture lesson at ply ${move.ply}`);
     await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -210,6 +216,15 @@ test("optional PGN ratings and clocks survive saving and the review fits desktop
     await expect(page.getByRole("img", { name: /Game position/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/game-review-${width}.png`, fullPage: true });
+  }
+  // On a desktop the whole review is on screen at once: nothing needed to step through a game is below the fold.
+  for (const [width, height] of [[1440, 1000], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    for (const part of [page.getByRole("img", { name: /Game position/ }), page.getByRole("region", { name: "Coaching", exact: true }), page.getByRole("navigation", { name: "Move navigation" })]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
   }
   await page.getByRole("tab", { name: "Engine", exact: true }).click();
   await expect(page.getByRole("tabpanel", { name: "Engine", exact: true })).toContainText("No saved engine analysis");

@@ -10,6 +10,15 @@ export const boardTheme = {
   darkNotation: "#fff1d2",
   moveHint: "radial-gradient(circle, rgba(0, 0, 0, 0.18) 22%, transparent 23%)",
   captureHint: "radial-gradient(circle, transparent 78%, rgba(0, 0, 0, 0.18) 79%, rgba(0, 0, 0, 0.18) 92%, transparent 93%)",
+  /* A reviewed move tints its two squares in the colour of its mark. */
+  markTint: {
+    best: "rgba(129, 182, 76, 0.6)", excellent: "rgba(129, 182, 76, 0.6)", good: "rgba(129, 182, 76, 0.45)",
+    inaccuracy: "rgba(247, 198, 49, 0.62)", mistake: "rgba(255, 152, 67, 0.62)", blunder: "rgba(240, 72, 52, 0.6)",
+    highlight: "rgba(108, 160, 210, 0.62)",
+  },
+  /* Review arrows: the better move, and the reply that punishes the played one. */
+  arrowBest: "#7cb342",
+  arrowThreat: "#e5533d",
 };
 
 export const customPieces = Object.fromEntries(

@@ -33,3 +33,8 @@ public/pdfjs/
 
 # Source book page screenshots used only for local transcription
 Chess Tactics For Champions/
+
+# Chess.com Game Review reference screenshots and notes (local design research)
+/chess-com-game-review.md
+/image.png
+/image_*.png

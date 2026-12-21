@@ -37,7 +37,6 @@ async function fixture(options: { userColor?: "WHITE" | "BLACK"; evidence?: "mat
   const saved = await findGame(db, "fixture", "test-user");
   render(<GameReview game={saved!.game} userColor={saved!.userColor} status={saved!.status} />);
   fireEvent.click(screen.getByText("Read full review"));
-  fireEvent.click(screen.getByText("Engine details"));
   return saved!;
 }
 
@@ -49,13 +48,17 @@ it("restores a supported positive highlight and navigates to its coaching withou
   expect(highlights).toHaveTextContent("Look for checks against an exposed king.");
   fireEvent.click(within(highlights).getByRole("button", { name: "2… Qh4# · Positive highlight" }));
   expect(screen.getByText("Move 2... Qh4# · Half-move 4 of 4")).toBeVisible();
-  const engine = screen.getByRole("region", { name: "Engine analysis" });
-  expect(within(engine).getByText("normal", { exact: true })).toBeVisible();
-  expect(engine).toHaveTextContent("Black has delivered checkmate");
   const coaching = screen.getByRole("region", { name: "Coaching" });
+  expect(coaching).toHaveTextContent("Qh4# is best");
   expect(coaching).toHaveTextContent("Finish the mating attack");
+  expect(coaching).toHaveTextContent("Positive highlight");
+  expect(screen.getByRole("img", { name: /Game position/ })).toHaveAccessibleName(/move quality highlight on h4/);
+  fireEvent.click(screen.getByRole("tab", { name: "Engine" }));
+  const engine = screen.getByRole("region", { name: "Engine analysis" });
+  expect(within(engine).getByText("Best", { exact: true })).toBeVisible();
+  expect(engine).toHaveTextContent("Black has delivered checkmate");
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
-  fireEvent.click(within(screen.getByRole("table", { name: "Game moves" })).getByRole("button", { name: "2. Black Qh4# — normal — Positive highlight" }));
+  fireEvent.click(within(screen.getByRole("table", { name: "Game moves" })).getByRole("button", { name: "2. Black Qh4# — best — Positive highlight" }));
   expect(screen.getByText("Move 2... Qh4# · Half-move 4 of 4")).toBeVisible();
 });
 

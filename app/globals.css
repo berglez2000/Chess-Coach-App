@@ -33,6 +33,7 @@
   /* --- Chess-specific move quality --- */
   --quality-good:          oklch(78% 0.14 158);
   --quality-good-bg:       oklch(78% 0.14 158 / 0.14);
+  --mark-good:             oklch(70% 0.07 150);      /* a sound move that was not the best */
   --quality-inaccuracy:    oklch(84% 0.15 90);
   --quality-inaccuracy-bg: oklch(84% 0.15 90 / 0.14);
   --quality-mistake:       oklch(78% 0.16 55);

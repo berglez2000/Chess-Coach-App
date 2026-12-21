@@ -1,54 +1,118 @@
-.review { color: var(--fg); }
-.header { background: var(--surface); padding: 24px 28px; border: 1px solid var(--border-light); border-radius: 16px 16px 0 0; }
-.header h1 { font-size: clamp(21px, 2.4vw, 28px); }
-.status { display: inline-flex; margin-top: 16px; padding: 5px 10px; border-radius: 6px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
-.status[data-complete="true"] { background: var(--green-subtle); }
-/* The board stops growing once it fills the window height; the panel takes the remaining width. */
-.layout { display: grid; grid-template-columns: minmax(0, max(776px, calc(100dvh - 230px))) minmax(360px, 1fr); border: 1px solid var(--border-light); border-top: 0; border-radius: 0 0 16px 16px; overflow: hidden; }
-.boardPanel { min-width: 0; padding: 24px; }
-.keyMoment { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; padding: 12px; background: var(--green-subtle); border: 1px solid var(--border); border-radius: 10px; }
-.keyMoment button { padding: 8px 12px; border-radius: 6px; }
-.keyMoment span { font-size: 12px; }
-.player { display: flex; align-items: center; gap: 9px; padding: 12px 0; min-width: 0; font-size: 13px; }
+/* One screen: the board is as tall as the window allows and the panel beside it holds everything else. */
+.review {
+  /* Height taken by the page around the board: top row, header, both player rows and padding. */
+  --chrome: 214px;
+  --board: clamp(320px, min(calc(100dvh - var(--chrome)), calc(100vw - 700px)), 1280px);
+  color: var(--fg);
+}
+
+.header { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 10px; min-height: 32px; }
+.header h1 { font-size: clamp(17px, 1.5vw, 21px); font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.header h1 span { font-weight: 400; color: var(--fg-3); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 600; }
+.chips span { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--fg-2); }
+.chips span[data-outcome="won"] { background: var(--status-success-bg); color: var(--status-success); }
+.chips span[data-outcome="lost"] { background: var(--status-error-bg); color: var(--status-error); }
+.chips span[data-partial] { background: var(--status-warn-bg); color: var(--status-warn); }
+.info { margin-left: auto; font-size: 13px; }
+.info summary { cursor: pointer; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--fg-2); font-weight: 500; list-style: none; }
+.info summary::-webkit-details-marker { display: none; }
+.info summary:hover, .info[open] summary { background: var(--surface-2); color: var(--fg); }
+.info > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(440px, calc(100vw - 32px)); display: grid; gap: 12px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 40px rgb(0 0 0 / .45); }
+.info dl { display: grid; gap: 6px; }
+.info dl > div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+.info dt { color: var(--fg-3); }
+
+.stage { display: grid; grid-template-columns: calc(var(--board) + 52px) minmax(320px, 560px); justify-content: center; align-items: start; gap: 20px; }
+.boardColumn { min-width: 0; }
+.boardRow { display: flex; align-items: stretch; gap: 12px; }
+.board { width: var(--board); min-width: 0; }
+.player { display: flex; align-items: center; gap: 9px; height: 40px; min-width: 0; padding-left: 52px; font-size: 13px; }
 .player strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.avatar { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; background: var(--surface-3); border: 1px solid var(--border); border-radius: 6px; font-weight: 700; }
+.avatar { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; background: var(--surface-3); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 700; }
 .blackAvatar { background: var(--fg); color: var(--bg); }
 .rating { color: var(--fg-3); }
-.clock { margin-left: auto; padding: 5px 12px; border: 1px solid var(--border); background: var(--surface); border-radius: 6px; font-family: var(--font-mono), monospace; font-size: 16px; font-weight: 600; }
-.sidePanel { min-width: 0; background: var(--surface); border-left: 1px solid var(--border-light); }
-.tabs { display: flex; border-bottom: 1px solid var(--border-light); }
-.tabs button { flex: 1; padding: 17px 10px; color: var(--fg-3); font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; }
-.tabs button[aria-selected="true"] { color: var(--green); border-bottom-color: var(--green); background: var(--green-subtle); }
-.tabs button:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
-.panelContent > div { border: 0; border-radius: 0; }
-.panelContent > section { border: 0; margin-top: 0; }
-.moves { padding: 18px; border-top: 1px solid var(--border-light) !important; }
-.moves > div:last-child { max-height: 350px; }
-.summary { margin-top: 24px; padding: 22px; border: 1px solid var(--border-light); border-radius: 16px; background: var(--surface); }
-.summaryHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
-.summaryHeading h3 { font-size: 17px; font-weight: 600; }
-.summaryHeading > span { font-size: 12px; color: var(--fg-3); }
-.accuracy { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-.accuracy > div { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 16px; background: var(--surface-2); border-radius: 8px; font-size: 13px; font-weight: 600; }
-.accuracy small { display: block; color: var(--fg-3); font-size: 12px; font-weight: 400; }
-.accuracy strong { margin-left: 12px; font-size: 26px; font-variant-numeric: tabular-nums; }
-.qualities { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-.qualities > div { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--surface-2); border-radius: 8px; }
-.qualities strong { font-size: 18px; }
-@media (max-width: 1199px) { .layout { grid-template-columns: minmax(0, 1fr) 320px; } .boardPanel { padding: 16px; } }
-@media (max-width: 1023px) { .layout { grid-template-columns: minmax(0, 1fr); } .sidePanel { border-left: 0; border-top: 1px solid var(--border-light); } .boardPanel { max-width: 660px; width: 100%; margin: auto; } }
-@media (max-width: 599px) { .header { padding: 18px 16px; } .boardPanel { padding: 12px; } .summary { padding: 16px; } .player { font-size: 12px; } .clock { font-size: 14px; padding: 4px 8px; } }
+.clock { margin-left: auto; padding: 3px 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 6px; font-family: var(--font-mono), monospace; font-size: 15px; font-weight: 600; }
 
-/* Very wide screens: game details and coaching left of the board, moves and engine right of it, and the board as tall as the window allows. */
-.columns { --board-fit: clamp(560px, min(calc(100dvh - 330px), calc(100vw - 1300px)), 1280px); display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--board-fit) + 102px) minmax(0, 1fr); align-items: start; gap: 24px; }
-.columns .header, .columns .boardPanel, .panel { border: 1px solid var(--border-light); border-radius: 16px; }
-.columns .header h1 { font-size: 22px; overflow-wrap: anywhere; }
-.columns .boardPanel { background: var(--bg); }
-.side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); align-items: start; gap: 24px; min-width: 0; }
-.panel { min-width: 0; background: var(--surface); overflow: hidden; }
-.panel > div, .panel > section { border: 0; border-radius: 0; margin-top: 0; }
-.panel .keyMoment { margin: 18px 18px 0; border: 1px solid var(--border); border-radius: 10px; }
-.panel .moves { border-top: 0 !important; }
-.panel .moves > div:last-child { max-height: max(350px, calc(100dvh - 420px)); }
-.below { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); align-items: start; gap: 24px; }
-.below > * { margin-top: 0 !important; }
+/* As tall as the board and its two player rows, so the move list scrolls inside it and the page stays still. */
+.panel { display: flex; flex-direction: column; min-width: 0; height: calc(var(--board) + 80px); background: var(--surface); border: 1px solid var(--border-light); border-radius: 14px; overflow: hidden; }
+.tabs { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--border-light); }
+.tabs button { flex: 1; padding: 10px; color: var(--fg-3); font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; }
+.tabs button[aria-selected="true"] { color: var(--green); border-bottom-color: var(--green); }
+.tabs button:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
+.top { flex: 0 1 auto; max-height: 58%; overflow-y: auto; padding: 14px; }
+.coach { display: grid; gap: 10px; }
+.bubble { padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+.bubbleHead { display: flex; align-items: center; gap: 8px; }
+.bubbleTitle { flex: 1; min-width: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.evalChip { flex-shrink: 0; padding: 2px 8px; border-radius: 6px; background: var(--bg); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bubbleText { margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--fg); }
+.explanation { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 1.55; }
+.explanation strong { display: block; margin-bottom: 2px; font-size: 12px; color: var(--fg-3); text-transform: uppercase; letter-spacing: .06em; }
+.category, .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--fg-3); }
+.meta { margin-top: 8px; }
+.pgn { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: 13px; }
+.note { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.actions { display: flex; gap: 8px; }
+.action { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 6px 12px; border-radius: 8px; background: var(--surface-3); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.action:hover:not(:disabled) { background: var(--border); }
+.action:disabled { opacity: .4; cursor: not-allowed; }
+.primary, .primary:hover:not(:disabled) { background: var(--green); color: var(--on-green); }
+.primary:hover:not(:disabled) { background: var(--green-hover); }
+.quietRow { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.keyLink { margin-right: auto; }
+.quiet { justify-self: start; font-size: 12.5px; font-weight: 500; color: var(--fg-3); }
+.quiet:hover:not(:disabled) { color: var(--fg); text-decoration: underline; }
+.quiet:disabled { opacity: .45; cursor: not-allowed; }
+.moves { flex: 1 1 0; min-height: 96px; display: flex; flex-direction: column; border-top: 1px solid var(--border-light); }
+.moveList { flex: 1; min-height: 0; }
+.panel > [role="slider"] { margin: 8px 10px 0; }
+.nav { display: flex; flex-shrink: 0; gap: 6px; padding: 10px; }
+.nav button { flex: 1; display: grid; place-items: center; height: 42px; border-radius: 8px; background: var(--surface-3); color: var(--fg); }
+.nav button:hover:not(:disabled) { background: var(--border); }
+.nav button:disabled { opacity: .35; cursor: not-allowed; }
+.nav button[aria-pressed="true"] { color: var(--green); }
+.nav .minor { flex: 0 0 42px; background: transparent; color: var(--fg-3); }
+
+.below { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); align-items: start; gap: 20px; margin-top: 20px; }
+.below > *, .aside > * { margin-top: 0 !important; }
+.gameNote { grid-column: 1 / -1; }
+.summary { padding: 18px 20px; border: 1px solid var(--border-light); border-radius: 14px; background: var(--surface); }
+.summaryHeading { font-size: 16px; font-weight: 600; }
+.accuracy { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.accuracy > div { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 14px; background: var(--surface-2); border-radius: 8px; font-size: 13px; font-weight: 600; }
+.accuracy span { min-width: 0; overflow-wrap: anywhere; }
+.accuracy small { display: block; color: var(--fg-3); font-size: 12px; font-weight: 400; }
+.accuracy strong { margin-left: auto; font-size: 22px; font-variant-numeric: tabular-nums; }
+.counts { width: 100%; margin-top: 14px; font-size: 13px; border-collapse: collapse; }
+.counts th { font-weight: 500; text-align: left; }
+.counts thead th { padding: 0 0 6px 10px; font-size: 12px; color: var(--fg-3); text-align: right; overflow-wrap: anywhere; }
+.counts tbody th { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.counts td { width: 30%; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.counts tbody tr + tr { border-top: 1px solid var(--border-light); }
+
+/* Exploring or playing on keeps the board the size and place it has in the review; its controls run on below. */
+.stage[data-away] .boardColumn { padding-left: 52px; }
+
+/* Very wide screens: the summary left of the board, the review panel and the engine right of it. */
+.stage[data-wide] { --board: clamp(420px, min(calc(100dvh - var(--chrome)), calc(100vw - 1400px)), 1280px); grid-template-columns: minmax(260px, 1fr) calc(var(--board) + 52px) minmax(380px, 500px) minmax(260px, 1fr); }
+.aside { display: grid; align-content: start; gap: 16px; min-width: 0; max-height: calc(var(--board) + 80px); overflow-y: auto; }
+section.aside { padding: 16px; background: var(--surface); border: 1px solid var(--border-light); border-radius: 14px; }
+
+/* Narrow windows: the board first, then the panel at its natural height. */
+@media (max-width: 1099px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .boardColumn, .stage[data-away] .boardColumn { width: 100%; max-width: 640px; margin: 0 auto; padding-left: 0; }
+  .board { flex: 1; width: auto; }
+  .panel { height: auto; }
+  .top { max-height: none; }
+  .moves { flex: none; }
+  .moveList { max-height: 300px; }
+  .below { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 599px) {
+  .boardRow { gap: 8px; }
+  .player { padding-left: 0; font-size: 12px; }
+  .clock { font-size: 14px; padding: 3px 8px; }
+  .summary { padding: 14px; }
+}

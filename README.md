@@ -214,7 +214,7 @@ The library and review are rendered dynamically from the database. Loading, empt
 
 ### Replay position convention
 
-`GameReview` owns one `selectedPly` state. Ply 0 shows `initialFen`, including SetUp/FEN positions. Selecting ply N shows that move's `fenAfter`, highlights the same move in the list, and updates the progress label. Previous/Next traverse half-moves; Start/End jump to the boundaries. Labels use the parsed full-move number and side, so a Black-to-move game starting at move 23 displays `23...`, not `1.`. A missing White move is shown as a dash in its column.
+`GameReview` owns one `selectedPly` state. Ply 0 shows `initialFen`, including SetUp/FEN positions. Selecting ply N shows that move's `fenAfter`, highlights the same move in the list, and updates the progress label (announced to assistive technology rather than printed under the board). Previous/Next traverse half-moves; Start/End jump to the boundaries. Labels use the parsed full-move number and side, so a Black-to-move game starting at move 23 displays `23...`, not `1.`. A missing White move is shown as a dash in its column.
 
 Evaluation and coaching panels use this same selected ply. Comparisons must label before/after evaluations explicitly, and a better alternative begins from the selected move's `fenBefore`, not the displayed resulting position. Flip board changes orientation without changing your saved color. Left/right arrows navigate moves except when typing in editable fields.
 
@@ -335,9 +335,19 @@ Verification used an actual server interruption during a real Stockfish search, 
 
 ## Review engine results
 
-After analysis, the saved review displays current-position evaluation, classification, mover-relative loss, the engine's suggested move, and up to eight SAN half-moves of its primary variation. Scores are explicitly from White's perspective. At ply zero the panel shows the first assessment's before-position score. At ply N the current score comes from that move's after-position evaluation, while its before score is labeled separately. The engine choice and suggested line start before the played move; selecting them does not explore an alternate board line.
+The review fits one screen on a desktop: the board is as tall as the window allows, and a panel beside it holds the coach, the move list, an evaluation graph and the navigation. Game details sit behind **Game info**; the game summary and coaching summary follow below (or beside the board on very wide screens).
 
-Inaccuracy, mistake, and blunder markers are clickable and share the board/move list's existing selected-ply state. Mate distances/checkmate, score bounds, unavailable evaluations, and unknown classifications have distinct text rather than misleading pawn numbers. The displayed depth and heuristic note describe the limits of engine estimates. There is no OpenAI dependency in this flow.
+For the selected move the coach shows a mark, a one-line verdict and the evaluation after the move. **Explain** plays on from the move along the engine's saved reply, one step at a time on the board, and shows the full coaching text when the move has any. **Best** plays the engine's own line from the position before the move; **Resume** returns to the game. The same line can be started from any of its moves in the **Engine** tab. Left/right arrows step through an open line, Escape closes it, and neither changes the saved game.
+
+On the board, a move that went wrong tints its squares in the mark's colour, with a green arrow for the engine's move and, for a mistake or blunder, a red arrow for the reply that punishes it. The graph plots White's winning chances after every move with a dot on each error; click or drag it to jump. **Next key moment** visits the player's own mistakes and blunders (their inaccuracies when there are none).
+
+### Review marks
+
+The marks shown in the review (best, excellent, good, inaccuracy, mistake, blunder) are computed when a game is displayed, from the saved before/after evaluations, in `lib/analysis/marks.ts`. They measure the winning chances the mover gave up, using the same winning-chances curve as the accuracy figure, in Chess.com's published bands: under 2 points is excellent, under 5 good, under 10 an inaccuracy, under 20 a mistake, and 20 or more a blunder. The engine's own choice, a forced move and a delivered checkmate are best. A move whose saved evidence is unknown (missing, bound-only or shallow scores) gets no mark.
+
+This is deliberately separate from classification policy v1 above, which stays in the database and still drives coaching-moment selection and puzzle generation. Centipawn thresholds overstate small slips in decided positions: +7.9 to +6.5 is 138 cp but only three points of winning chances. Coaching text written under policy v1 may therefore describe a move more harshly than its mark.
+
+The **Engine** tab lists the before and after scores from White's perspective, the centipawns and winning chances given up, the verdict and the engine's choice. At ply zero it shows the first assessment's before-position score. Mate distances/checkmate, score bounds, unavailable evaluations and unrated moves have distinct text rather than misleading pawn numbers. There is no OpenAI dependency in this flow.
 
 The review reports how many moves have saved assessments, labels partial coverage, and warns if results span multiple retry runs. Existing analysis controls expose pending/running/failed/completed status and retry. Unanalyzed moves keep a usable replay and display a missing-analysis message. The detail query selects engine review fields only; summary/list queries stay small. Persisted assessment JSON is validated at the DTO boundary, with unsupported or malformed versions shown as unavailable instead of cast into the UI.
 
@@ -487,7 +497,7 @@ For live acceptance, run the sample for White and Black with each provider, veri
 
 ## Explore review positions (TASK-028)
 
-Choose **Explore position** on a review to play legal moves for both sides from the selected recorded position. **Try the better move** starts before the selected move so you can try the engine suggestion yourself. Drag pieces, click a source and destination, or enter coordinates such as `e2e4`. Choose the promotion piece before moving, or enter a suffix such as `a7a8n` for a knight.
+Choose **Explore position** under the coach (or in the Engine tab) to play legal moves for both sides from the selected recorded position. After **Best**, **Try the better move yourself** starts before the selected move so you can play the engine suggestion yourself. Drag pieces, click a source and destination, or enter coordinates such as `e2e4`. Choose the promotion piece before moving, or enter a suffix such as `a7a8n` for a knight.
 
 **Undo** removes one explored move; **Reset variation** restores the exact exploration starting position. **Return to review** restores the previously selected recorded position and annotations. Selecting a recorded move or using Start/Previous/Next/End exits exploration; Start still means the beginning of the imported game. Left/right review shortcuts are suspended during exploration.
 

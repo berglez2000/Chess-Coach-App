@@ -65,7 +65,7 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
     return () => clearTimeout(timer);
   }, [autoStart, gameId, status, analyze]);
 
-  return <section className="mt-5 flex flex-wrap items-center gap-4" aria-label="Game analysis" aria-busy={pending || locked}>
+  return <section className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Game analysis" aria-busy={pending || locked}>
     <p role="status" className={status === "COMPLETED" ? "inline-flex rounded-full bg-[var(--green-subtle)] px-3 py-1 text-sm font-medium" : ""}>{status === "COMPLETED" ? "✓ Review ready" : stages[status]}</p>
     {error && <p className="text-[var(--status-error)]">{error}</p>}
     {running && <p className="text-sm">Status updates automatically. An interrupted run can be retried after its recovery window{leaseUntil ? ` (until ${leaseUntil.replace("T", " ").slice(0, 19)} UTC)` : ""}. The server checks whether recovery is safe.</p>}

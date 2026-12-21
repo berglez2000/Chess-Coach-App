@@ -18,21 +18,26 @@ test("very wide screens fill the window with a taller board and side-by-side pan
   await page.getByRole("button", { name: "Import and Analyze" }).click();
   await expect(page.getByText("Saved analysis: 10 of 10 moves.", { exact: true })).toBeVisible();
 
-  // Ordinary desktop: one panel at a time behind tabs.
+  // Ordinary desktop: the coach and the engine share the panel behind tabs.
   const tabs = page.getByRole("tablist", { name: "Review panels" });
   const review = page.getByRole("img", { name: /^Game position/ });
   await expect(tabs).toBeVisible();
   const narrow = (await review.boundingBox())!.width;
 
-  // Ultrawide: every panel at once around a board sized to the window height.
+  // Ultrawide: everything at once around a board sized to the window height.
   await page.setViewportSize({ width: 3440, height: 1300 });
   await expect(tabs).toHaveCount(0);
-  for (const name of ["Coaching", "Moves", "Engine"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  const region = async (name: string) => (await page.getByRole("region", { name, exact: true }).boundingBox())!;
+  for (const name of ["Game summary", "Coaching", "Moves", "Engine"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
   const box = (await review.boundingBox())!;
   expect(box.width).toBeGreaterThan(narrow + 200);
   expect(box.y + box.height).toBeLessThanOrEqual(1300);
-  expect((await page.getByRole("region", { name: "Coaching", exact: true }).boundingBox())!.x).toBeLessThan(box.x);
-  expect((await page.getByRole("region", { name: "Engine", exact: true }).boundingBox())!.x).toBeGreaterThan(box.x + box.width);
+  // The summary is left of the board; the review panel and then the engine are right of it.
+  const summary = await region("Game summary"), coaching = await region("Coaching"), engine = await region("Engine");
+  expect(summary.x + summary.width).toBeLessThanOrEqual(box.x);
+  expect(coaching.x).toBeGreaterThan(box.x + box.width);
+  expect(engine.x).toBeGreaterThanOrEqual(coaching.x + coaching.width);
+  for (const part of [summary, coaching, engine]) expect(part.y + part.height).toBeLessThanOrEqual(1300);
   await page.getByRole("table", { name: "Game moves" }).getByRole("button", { name: /^3\. White Bb5/ }).click();
   await expect(page.getByText(/^Move 3\. Bb5 · Half-move 5 of 10/)).toBeVisible();
   expect(await fits(page)).toBe(true);

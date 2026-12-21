@@ -21,9 +21,11 @@ export default async function SavedGamePage({ params, searchParams }: { params: 
   const saved = await findGame(getDb(), id, user.id);
   if (!saved) notFound();
   const [generation, puzzles] = await Promise.all([puzzleSummary(getDb(), id, user.id), listPracticePuzzles(getDb(), user.id, id)]);
-  return <main id="main-content" className="px-4 py-8 sm:px-8 4xl:px-14">
-    <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-xs text-[var(--fg-3)]"><Link href="/" className="hover:underline">Dashboard</Link><span aria-hidden="true">/</span><Link href="/games" className="hover:underline">Your games</Link><span aria-hidden="true">/</span><span className="text-[var(--fg-2)]">Game review</span></nav>
-    <AnalysisControls coachingRevision={saved.coachingRevision} autoStart={autoStart} gameId={saved.id} status={saved.status} error={saved.analysisError} leaseUntil={saved.analysisLeaseUntil} />
+  return <main id="main-content" className="px-4 py-4 sm:px-8 4xl:px-14">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[var(--fg-3)]"><Link href="/" className="hover:underline">Dashboard</Link><span aria-hidden="true">/</span><Link href="/games" className="hover:underline">Your games</Link><span aria-hidden="true">/</span><span className="text-[var(--fg-2)]">Game review</span></nav>
+      <AnalysisControls coachingRevision={saved.coachingRevision} autoStart={autoStart} gameId={saved.id} status={saved.status} error={saved.analysisError} leaseUntil={saved.analysisLeaseUntil} />
+    </div>
     <GameReview key={`${saved.id}:${initialPly}`} initialPly={initialPly} gameId={saved.id} game={saved.game} userColor={saved.userColor} status={saved.status} />
     {puzzles.rows.length > 0 && <section aria-label="Personal puzzles" className="mt-6 rounded-2xl border border-[var(--border-light)] bg-[var(--surface)] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Practice your key moments</h2><Link href={`/puzzles?game=${id}`} className="text-sm font-semibold underline">Practice all puzzles →</Link></div>

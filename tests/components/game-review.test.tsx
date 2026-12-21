@@ -3,6 +3,7 @@ import { Chess } from "chess.js";
 import { describe, expect, it, vi } from "vitest";
 import { GameReview } from "@/components/games/game-review";
 import { parsePgn } from "@/lib/pgn/parse";
+import { openingNamesByPly } from "@/lib/openings/classify";
 
 const pgn = '[White "Aljaz"]\n[Black "Opponent"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 1-0';
 
@@ -75,7 +76,10 @@ describe("Game replay", () => {
     expect(screen.getByText("2026-09-21")).not.toBeVisible();
     fireEvent.click(screen.getByText("Game info"));
     expect(screen.getByText("2026-09-21")).toBeVisible();
-    expect(screen.getByText("Test opening (A00)")).toBeVisible();
+    // The opening is ours, named from the move played; the header's name is not shown anywhere.
+    expect(screen.getByText("King's Pawn Game (B00)")).toBeVisible();
+    expect(screen.queryByText(/Test opening/)).toBeNull();
+    expect(screen.getByRole("link", { name: "All my games in this opening" })).toHaveAttribute("href", "/games?family=King's%20Pawn%20Game");
     expect(screen.getByText("10 min + 5 sec")).toBeVisible();
   });
 });
@@ -291,4 +295,32 @@ it("jumps to a move from the evaluation graph, which appears once there is analy
   expect(screen.queryByRole("button", { name: /key moment/ })).toBeNull();
   fireEvent.pointerDown(graph, { clientX: 5000, pointerId: 1 });
   expect(screen.getByText(/Half-move 10 of 10/)).toBeVisible();
+});
+
+it("names the opening as far as the selected move has taken it", () => {
+  const parsed = parsePgn("1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. h4 h5 *");
+  // A saved game carries the name of each position the opening book knows.
+  const names = openingNamesByPly(parsed.initialFen, parsed.moves.map(move => move.fenAfter));
+  const game = { ...parsed, moves: parsed.moves.map((move, index) => names[index] ? { ...move, openingName: names[index].name } : move) };
+  render(<GameReview game={game} userColor="WHITE" status="PENDING" />);
+  const opening = () => screen.getByTitle("All my games in this opening");
+  const step = (plies: number) => { for (let ply = 0; ply < plies; ply++) fireEvent.keyDown(document, { key: "ArrowRight" }); };
+  // Before the first move: the name the whole game ended up with.
+  expect(opening()).toHaveTextContent("Sicilian Defense: Najdorf Variation");
+  expect(opening()).toHaveAttribute("href", "/games?family=Sicilian%20Defense");
+  step(1);
+  expect(opening()).toHaveTextContent("King's Pawn Game");
+  expect(opening()).toHaveAttribute("href", "/games?family=King's%20Pawn%20Game");
+  step(1);
+  expect(opening()).toHaveTextContent(/^Sicilian Defense$/);
+  // 4. Nxd4 is a position without a name of its own: the last name stays.
+  step(5);
+  expect(screen.getByText(/Half-move 7 of 12/)).toBeVisible();
+  expect(opening()).toHaveTextContent(/^Sicilian Defense$/);
+  step(3);
+  expect(opening()).toHaveTextContent("Sicilian Defense: Najdorf Variation");
+  // Out of the book, the game keeps its name.
+  step(2);
+  expect(screen.getByText(/Half-move 12 of 12/)).toBeVisible();
+  expect(opening()).toHaveTextContent("Sicilian Defense: Najdorf Variation");
 });

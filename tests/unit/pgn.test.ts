@@ -23,8 +23,8 @@ describe("PGN normalization", () => {
     expect(game.metadata).toEqual({
       whiteName: "Aljaz", blackName: "Opponent", result: "1-0",
       playedAt: "2026-09-21T00:00:00.000Z", event: "Local rapid",
-      site: "https://lichess.org/example", round: "1", openingName: "Ruy Lopez",
-      eco: "C60", timeControl: "600+5", termination: null,
+      site: "https://lichess.org/example", round: "1", openingName: "Ruy Lopez: Closed",
+      eco: "C84", openingFamily: "Ruy Lopez", timeControl: "600+5", termination: null,
     });
     expect(game.initialFen).toBe("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     expect(game.moves).toHaveLength(10);
@@ -102,6 +102,16 @@ describe("PGN normalization", () => {
     expect(game.metadata.result).toBe("*");
   });
 
+  it("names the opening from the moves, never from the Opening and ECO headers", () => {
+    const najdorf = "1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 *";
+    const named = { openingName: "Sicilian Defense: Najdorf Variation", eco: "B90", openingFamily: "Sicilian Defense" };
+    expect(parsePgn(`[Opening "Foo"]\n[ECO "A00"]\n[ECOUrl "https://www.chess.com/openings/Foo-Bar"]\n\n${najdorf}`).metadata).toMatchObject(named);
+    expect(parsePgn(najdorf).metadata).toMatchObject(named);
+    // A custom starting position has no opening, whatever its header says.
+    expect(parsePgn('[Opening "Foo"]\n[ECO "A00"]\n[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 *').metadata)
+      .toMatchObject({ openingName: null, eco: null, openingFamily: null });
+  });
+
   it("imports a lichess export with several comments per move", () => {
     const pgn = fixture("lichess");
     const game = parsePgn(pgn);
@@ -110,7 +120,7 @@ describe("PGN normalization", () => {
     expect(game.moves.map((move) => move.clockSeconds)).toEqual([600, 600, 599, 599, 594, 599, 583]);
     expect(game.metadata).toMatchObject({
       whiteName: "whiteplayer", blackName: "blackplayer", result: "1-0", whiteRating: 1386, blackRating: 1394,
-      openingName: "King's Pawn Game: McConnell Defense", eco: "C40", timeControl: "600+0", termination: "Normal",
+      openingName: "King's Pawn Game: McConnell Defense", eco: "C40", openingFamily: "King's Pawn Game", timeControl: "600+0", termination: "Normal",
     });
   });
 

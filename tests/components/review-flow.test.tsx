@@ -83,7 +83,9 @@ it("closes the review with a card for each phase and the coach's takeaways", () 
   const opening = within(closing).getByRole("article", { name: "Opening" });
   expect(opening).toHaveTextContent("Move 1");
   expect(opening).toHaveTextContent("100.0%");
-  expect(opening).toHaveTextContent("Test opening");
+  // The game starts from a set-up position, so it has no opening; the name in its header is not used.
+  expect(opening).toHaveTextContent("Unknown opening");
+  expect(opening).not.toHaveTextContent("Test opening");
   expect(opening).toHaveTextContent("No slips from you here.");
   const endgame = within(closing).getByRole("article", { name: "Endgame" });
   expect(endgame).toHaveTextContent("Moves 1–2");

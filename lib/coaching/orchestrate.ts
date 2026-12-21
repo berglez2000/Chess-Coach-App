@@ -73,6 +73,7 @@ export async function coachGame(
           openingName: loaded.game.openingName,
           event: loaded.game.event,
           eco: loaded.game.eco,
+          openingFamily: null,
           timeControl: loaded.game.timeControl,
           site: null,
           round: null,

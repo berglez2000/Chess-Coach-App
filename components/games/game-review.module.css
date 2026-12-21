@@ -10,7 +10,16 @@
 .header h1 { font-size: clamp(17px, 1.5vw, 21px); font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .header h1 span { font-weight: 400; color: var(--fg-3); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 600; }
-.chips span { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--fg-2); }
+.chips span, .chips a { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--fg-2); }
+.chips a { text-decoration: none; }
+.chips a:hover { background: var(--surface-3); color: var(--fg); }
+.chips a:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+/* Beside the board the header stays one line, so the board keeps its height: a long opening name is cut short instead of wrapping. */
+@media (min-width: 1100px) {
+  .chips { flex: 1 1 240px; flex-wrap: nowrap; min-width: 0; margin: -3px; padding: 3px; overflow: hidden; }
+  .chips span { flex-shrink: 0; white-space: nowrap; }
+  .chips a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .chips span[data-outcome="won"] { background: var(--status-success-bg); color: var(--status-success); }
 .chips span[data-outcome="lost"] { background: var(--status-error-bg); color: var(--status-error); }
 .chips span[data-partial] { background: var(--status-warn-bg); color: var(--status-warn); }

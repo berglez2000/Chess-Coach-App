@@ -26,8 +26,11 @@ export interface ParsedGame {
     event: string | null;
     site: string | null;
     round: string | null;
+    /** Our own name for the opening, from the positions played. Never the PGN header. */
     openingName: string | null;
     eco: string | null;
+    /** The part of the opening name before the colon: the group the games list filters by. */
+    openingFamily: string | null;
     timeControl: string | null;
     /** Only the supplied header; never inferred from the board. */
     termination: string | null;

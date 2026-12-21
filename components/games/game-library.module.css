@@ -6,7 +6,30 @@
 .stat dd { margin: 12px 0 0; font-size: 32px; font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .sectionHeader { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .sectionHeader h2 { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
-.sectionHeader p { font-size: 12px; color: var(--fg-3); }
+.sectionHeader p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 12px; color: var(--fg-3); }
+.sectionHeader a { font-weight: 600; color: var(--green); text-decoration: none; }
+.sectionHeader a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.record { display: inline-flex; flex-wrap: wrap; gap: 0 .5em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.win { color: var(--status-success); }
+.draw { color: var(--fg-2); }
+.lost { color: var(--status-error); }
+.none { color: var(--fg-3); }
+/* Share of wins, draws and losses. It stretches with its column, so a wide window shows the split at a glance. */
+.bar { display: flex; height: 6px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: var(--surface-2); }
+.bar i { min-width: 0; }
+.bar .win { background: var(--status-success); }
+.bar .draw { background: var(--fg-3); }
+.bar .lost { background: var(--status-error); }
+.openings { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--r-lg); font-size: 14px; }
+.openings th, .openings td { padding: 14px 20px; text-align: left; vertical-align: middle; border-top: 1px solid var(--border-light); }
+.openings thead th { border-top: 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
+.openings thead small { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.openings tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.openings tbody th a { text-decoration: none; }
+.openings tbody th a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.openings tbody tr:hover { background: var(--surface-2); }
+.openings .number { width: 9%; text-align: right; font-variant-numeric: tabular-nums; }
+.openings .name { width: 26%; }
 .count { padding: 2px 8px; background: var(--green-subtle); border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 620px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .game { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 24px; border: 1px solid var(--border-light); border-radius: var(--r-lg); background: var(--surface);  transition: border-color .15s, box-shadow .15s; }
@@ -20,6 +43,9 @@
 .metadata { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--fg-3); overflow-wrap: anywhere; }
 .separator { margin: 0 3px; }
 .score { font-family: var(--font-mono); color: var(--fg-2); }
+/* The card is one large link to the review; the opening sits above it as a link of its own. */
+.openingLink { position: relative; z-index: 1; color: var(--fg-2); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.openingLink:hover { color: var(--fg); text-decoration-color: currentColor; }
 .colorDot { width: 10px; height: 10px; border: 1px solid var(--fg-3); border-radius: 50%; flex-shrink: 0; }
 .white { background: var(--surface); }
 .black { background: var(--fg); border-color: var(--fg); }
@@ -45,9 +71,19 @@
   .stat { padding: 14px 10px; }
   .stat dt { align-items: flex-start; flex-direction: column; font-size: 11px; }
   .stat dd { font-size: 26px; }
+  .stat .record { font-size: 18px; }
   .sectionHeader { align-items: flex-start; flex-direction: column; gap: 4px; }
   .game { align-items: stretch; flex-direction: column; gap: 16px; padding: 20px; }
   .gameAside { align-items: center; flex-direction: row; justify-content: space-between; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border-light); }
   .empty { padding: 40px 20px; }
+  .openings { font-size: 12.5px; }
+  .openings th, .openings td { padding: 10px 6px; }
+  .openings th:first-child { padding-left: 12px; }
+  .openings td:last-child, .openings thead th:last-child { padding-right: 12px; }
+  .openings .name { width: 31%; }
+  .openings .number { width: 13%; }
+  .openings thead th { font-size: 10px; letter-spacing: .04em; }
+  .openings thead small { display: none; }
+  .openings .bar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .game, .reviewHint span { transition: none; } }

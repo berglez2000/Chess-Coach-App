@@ -275,7 +275,7 @@ describe("buildCoachingPrompt — missing optional metadata", () => {
     const minimalMeta = {
       whiteName: null, blackName: null, result: "*" as const,
       playedAt: null, event: null, site: null, round: null,
-      openingName: null, eco: null, timeControl: null, termination: null,
+      openingName: null, eco: null, openingFamily: null, timeControl: null, termination: null,
     };
     const { userMessage } = buildCoachingPrompt({
       ...makeInput(),

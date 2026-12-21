@@ -35,10 +35,8 @@ describe("pgnReviewMetadata", () => {
 });
 
 describe("pgnGameDetails", () => {
-  it("derives opening, link, duration and time control from chess.com headers", () => {
+  it("derives link, duration and time control from chess.com headers, and leaves the opening to our own classifier", () => {
     expect(pgnGameDetails(pgnReviewMetadata(chessCom).headers)).toEqual({
-      openingName: "Indian Game East Indian Seirawan Attack",
-      openingUrl: "https://www.chess.com/openings/Indian-Game-East-Indian-Seirawan-Attack",
       gameUrl: "https://www.chess.com/analysis/game/live/185525366162/analysis?flip=true",
       sourceSite: "Chess.com",
       durationSeconds: 818,

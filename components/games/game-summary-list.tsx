@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { GameSummary } from "@/types/saved-game";
+import { UNKNOWN_OPENING, openingFamilyHref } from "@/lib/openings/family";
 import styles from "./game-library.module.css";
 
 function outcome(game: GameSummary) {
@@ -24,7 +25,9 @@ export function GameSummaryList({ games }: { games: GameSummary[] }) {
       return <li key={game.id} className={styles.game}>
         <div className={styles.gameDetails}>
           <div className={styles.gameTitle}><Link href={`/games/${game.id}`} className={styles.reviewLink}>{title}</Link><span className={`${styles.badge} ${result.tone}`}>{result.label}</span></div>
-          <p className={styles.metadata}>{game.playedAt ? `Played ${game.playedAt.slice(0, 10)}` : "Date unknown"}{game.openingName ? ` · ${game.openingName}` : ""}</p>
+          <p className={styles.metadata}>{game.playedAt ? `Played ${game.playedAt.slice(0, 10)}` : "Date unknown"}<span className={styles.separator} aria-hidden="true">·</span>
+            <Link href={openingFamilyHref(game.openingFamily)} className={styles.openingLink} title={`All your games in ${game.openingFamily ?? "an unknown opening"}`}>{game.openingName ?? UNKNOWN_OPENING}</Link>
+            {game.eco && <span className={styles.score}>{game.eco}</span>}</p>
           <p className={styles.metadata}><span className={`${styles.colorDot} ${game.userColor === "WHITE" ? styles.white : styles.black}`} aria-hidden="true" />You played {game.userColor === "WHITE" ? "White" : "Black"}<span className={styles.separator} aria-hidden="true">·</span>Result: <span className={styles.score}>{game.result}</span></p>
         </div>
         <div className={styles.gameAside}>

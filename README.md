@@ -235,6 +235,7 @@ Supported input and limits:
 - One game per import. Further headers or movetext after a result marker are rejected with a multiple-game error; markers inside comments/variations/header values do not count as boundaries.
 - Complete valid `YYYY.MM.DD` dates become UTC ISO strings; partial dates, impossible dates, and missing dates become null. Missing/unknown optional text headers are null.
 - `metadata.result` is the recorded result. `finalPosition` separately describes board checkmate/stalemate/draw status. A supplied `Termination` header is retained; resignation, flagging, or an agreed draw is never guessed from the board.
+- `metadata.openingName`, `eco`, and `openingFamily` come from the app's own opening book (see [Opening names and results by opening](#opening-names-and-results-by-opening)). `Opening`, `ECO`, and `ECOUrl` headers are ignored; a custom start has no opening.
 - chess.js FEN output includes an en passant target only when a legal en passant capture exists. Raw PGN is kept unchanged, including its original FEN header.
 
 Failures throw `PgnParseError` with a stable `code` (`EMPTY_PGN`, `INVALID_PGN`, `ILLEGAL_MOVE`, `UNSUPPORTED_PGN`, or `MULTIPLE_GAMES`) and an actionable message. Parser internals and raw input are not echoed in error messages.
@@ -514,6 +515,23 @@ Variations are temporary and disappear when you leave exploration or reload. The
 ## Play a review position on against the engine
 
 Choose **Play on against the engine** on a review to finish the game from the selected recorded position against Stockfish. You keep the colour you had in the game; if it is the opponent's move in that position, the engine moves first. To replay one of your own moves differently, select the move before it. **Take back** undoes your last move together with the engine's reply, **Start again** returns to the starting position, and **Engine strength** uses the same presets as **Play an engine** (default: Strong). Practice games are temporary, are not saved, and never change the saved PGN or analysis. The button is unavailable where the game has already ended.
+
+## Opening names and results by opening
+
+Every game from the normal starting position gets an opening name and ECO code from the app's own opening book, whatever its PGN headers say, so a game is named the same whether it came from Lichess, Chess.com, or a recorded board game. The classifier (`lib/openings/classify.ts`) looks up the position after each of the first 40 half-moves and keeps the deepest one the book knows; positions are matched rather than move orders, so transpositions get the right name. Games from a custom starting position, and games the book does not know, are shown as **Unknown opening**.
+
+- The review header shows the name the opening has reached at the selected move; **Game info** shows the game's name with its ECO code and **All my games in this opening**.
+- In **Your games**, each game's opening links to `/games?family=<family>`: the games of that opening family (the name before the first colon, such as "Sicilian Defense") with your results in it. **Clear filter** returns to the full library.
+- **Results by opening** (`/games/openings`) lists every family, the most played first, with games, wins/draws/losses as White and as Black, and score (a win counts 1, a draw ½; unfinished games are left out of the score).
+
+The book is `lib/openings/eco.json`, built from the TSV files in `data/openings/` (see `data/openings/README.md` for the source, licence, and how to rename or add openings in `overrides.tsv`):
+
+```bash
+npm run openings:build      # rebuild lib/openings/eco.json after editing data/openings
+npm run openings:backfill   # rename the opening of every saved game; safe to repeat
+```
+
+Existing installations should run `npx prisma migrate deploy`, `npm run db:generate`, and then `npm run openings:backfill` once: the additive `20261221100000_opening_family` migration adds one column and one index, and the backfill replaces opening names saved from PGN headers. Both have been applied to this workspace's development database. The deploy script runs the backfill after every migration.
 
 ## Review notes
 

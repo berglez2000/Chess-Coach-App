@@ -145,8 +145,10 @@ model Game {
   event          String?
   site           String?
   round          String?
+  // Opening name, ECO code and family come from our own classifier (lib/openings), never from PGN headers.
   openingName    String?
   eco            String?
+  openingFamily  String?
   timeControl    String?
   termination    String?
   userColor      ChessColor
@@ -172,6 +174,7 @@ model Game {
 
   @@index([createdAt, id])
   @@index([ownerId, createdAt, id])
+  @@index([ownerId, openingFamily])
 }
 
 // Ownership is inherited from the source game and checked on every access.

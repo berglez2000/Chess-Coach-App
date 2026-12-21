@@ -3,6 +3,7 @@ import type { ChessColor } from "@/types/game";
 import type { ReviewGame } from "@/types/saved-game";
 import type { ReviewPhase } from "@/lib/analysis/phases";
 import { isError, winChanceLoss, type ReviewMark } from "@/lib/analysis/marks";
+import { UNKNOWN_OPENING } from "@/lib/openings/family";
 import { MoveMark } from "./move-mark";
 import styles from "./game-review.module.css";
 
@@ -21,7 +22,6 @@ export function ReviewClosing({ game, marks, phases, userColor, onSelectPly, chi
 }) {
   const { moves, coaching } = game;
   type Move = typeof moves[number];
-  const openingName = game.metadata.openingName ?? game.details?.openingName;
   const label = (move: Move) => `${move.moveNumber}${move.color === "WHITE" ? "." : "…"} ${move.san}`;
   const loss = (move: Move) => (move.analysis && winChanceLoss(move.color, move.analysis)) ?? 0;
   return <section className={styles.screen} aria-label="Review takeaways">
@@ -49,7 +49,7 @@ export function ReviewClosing({ game, marks, phases, userColor, onSelectPly, chi
             <span>{from === to ? `Move ${from}` : `Moves ${from}–${to}`}</span>
             {accuracy?.[userColor] != null && <strong title="Your accuracy in this phase">{accuracy[userColor].toFixed(1)}%</strong>}
           </header>
-          {phase === "opening" && openingName && <p className={styles.cardNote}>{openingName}</p>}
+          {phase === "opening" && <p className={styles.cardNote}>{game.metadata.openingName ?? UNKNOWN_OPENING}</p>}
           {own.some(move => marks[move.ply - 1]) && <p>{errors.length ? `${list.format(tally)} from you.` : "No slips from you here."}</p>}
           {costliest.length > 0 && <div className={styles.chipRow}>{[...costliest].sort((a, b) => a.ply - b.ply).map(move =>
             <button key={move.ply} type="button" className={styles.moveChip} aria-label={`${label(move)} — ${marks[move.ply - 1]}`} onClick={() => onSelectPly(move.ply)}><MoveMark mark={marks[move.ply - 1]!} />{label(move)}</button>)}</div>}

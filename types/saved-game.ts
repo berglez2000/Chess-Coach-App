@@ -33,6 +33,8 @@ export type ReviewGame = Pick<ParsedGame, "initialFen" | "metadata"> & {
     pgnComment?: string;
     /** The owner's own note on this move. */
     note?: string;
+    /** Our name for the position after this move, on the half-moves where the opening book has one. */
+    openingName?: string;
   })[];
   coaching?: GameCoachingSummary | null;
   /** The owner's own note on the whole game. */
@@ -47,6 +49,8 @@ export interface GameSummary {
   result: string;
   playedAt: string | null;
   openingName: string | null;
+  eco: string | null;
+  openingFamily: string | null;
   userColor: ChessColor;
   status: AnalysisStatus;
   createdAt: string;

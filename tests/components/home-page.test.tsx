@@ -26,7 +26,7 @@ it("shows saved counts, review links, and current exercise progress", async () =
   render(await HomePage());
   expect(screen.getByText("12")).toBeVisible();
   expect(screen.getByRole("link", { name: /Alice vs. Black/ })).toHaveAttribute("href", "/games/latest");
-  expect(screen.getByText(/Opening not recorded/)).toBeVisible();
+  expect(screen.getByText(/Unknown opening/)).toBeVisible();
   expect(screen.getByText("Engine done")).toBeVisible();
   expect(screen.getByRole("link", { name: "Mate in Two" })).toHaveAttribute("href", "/learning/material");
   expect(screen.getAllByRole("progressbar")[0]).toHaveAttribute("aria-valuenow", "3");

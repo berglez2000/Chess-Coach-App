@@ -1,7 +1,7 @@
 import { createTestOwner } from "../support/test-owner";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { listGames, findGame } from "@/lib/games/queries";
+import { listGames, findGame, openingOverview } from "@/lib/games/queries";
 import { saveNote } from "@/lib/games/notes";
 import { parsePgn } from "@/lib/pgn/parse";
 import { assertTestDatabase, createTestDb } from "../support/database";
@@ -35,8 +35,58 @@ it("lists newest first with serializable summaries only", async () => {
 it.each([0, 1])("restores saved orientation and ordered replay (%#)", async (index) => {
   const saved = await findGame(db, ids[index], ownerId);
   expect(saved?.userColor).toBe(index ? "BLACK" : "WHITE");
-  expect(saved?.game).toEqual({ initialFen: game.initialFen, metadata: game.metadata, coaching: null, details: {}, moves: game.moves.map(move => ({ ...move, analysis: null, coaching: null })) });
+  expect(saved?.game).toEqual({ initialFen: game.initialFen, metadata: game.metadata, coaching: null, details: {}, moves: game.moves.map(move => ({ ...move, analysis: null, coaching: null, openingName: "King's Pawn Game" })) });
   expect(JSON.parse(JSON.stringify(saved))).toEqual(saved);
+});
+it("names the position after each move the opening book knows", async () => {
+  const najdorf = parsePgn("1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. h4 *");
+  const { id } = await db.game.create({ data: { ownerId, pgn: najdorf.pgn, initialFen: najdorf.initialFen, ...najdorf.metadata, userColor: "WHITE", moves: { create: najdorf.moves } }, select: { id: true } });
+  try {
+    const saved = await findGame(db, id, ownerId);
+    expect(saved).toMatchObject({ openingName: "Sicilian Defense: Najdorf Variation", eco: "B90", openingFamily: "Sicilian Defense" });
+    expect(saved?.game.metadata).toMatchObject({ openingName: "Sicilian Defense: Najdorf Variation", eco: "B90", openingFamily: "Sicilian Defense" });
+    expect(saved?.game.moves.map(move => move.openingName)).toEqual(["King's Pawn Game", "Sicilian Defense", "Sicilian Defense", "Sicilian Defense: Modern Variations",
+      "Sicilian Defense", "Sicilian Defense", undefined, "Sicilian Defense: Modern Variations, Main Line", undefined, "Sicilian Defense: Najdorf Variation", undefined]);
+  } finally { await db.game.delete({ where: { id } }); }
+});
+it("lists the games of one opening family and counts the results in each", async () => {
+  const owner = await createTestOwner(db), stranger = await createTestOwner(db);
+  const games: [string, "WHITE" | "BLACK", string][] = [
+    ["1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6", "WHITE", "1-0"], ["1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6", "WHITE", "1/2-1/2"],
+    ["1. e4 c5 2. c3", "BLACK", "1-0"], ["1. e4 c5", "BLACK", "*"],
+    ["1. e4 e5 2. Nf3 Nc6 3. Bc4", "WHITE", "0-1"],
+    ['[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4', "WHITE", "1-0"],
+  ];
+  try {
+    for (const [index, [moves, userColor, result]] of games.entries()) {
+      const parsed = parsePgn(`${moves} ${result}`);
+      await db.game.create({ data: { ownerId: owner, pgn: parsed.pgn, initialFen: parsed.initialFen, ...parsed.metadata, userColor, createdAt: new Date(Date.UTC(2026, 0, index + 1)), moves: { create: parsed.moves } } });
+    }
+    const sicilian = parsePgn("1. e4 c5 1-0");
+    await db.game.create({ data: { ownerId: stranger, pgn: sicilian.pgn, initialFen: sicilian.initialFen, ...sicilian.metadata, userColor: "WHITE", moves: { create: sicilian.moves } } });
+
+    expect((await listGames(db, owner)).map(item => item.openingFamily)).toEqual([null, "Italian Game", "Sicilian Defense", "Sicilian Defense", "Sicilian Defense", "Sicilian Defense"]);
+    const family = await listGames(db, owner, { family: "Sicilian Defense" });
+    expect(family.map(item => [item.openingName, item.eco, item.openingFamily])).toEqual([
+      ["Sicilian Defense", "B20", "Sicilian Defense"], ["Sicilian Defense: Alapin Variation", "B22", "Sicilian Defense"],
+      ["Sicilian Defense: Dragon Variation", "B70", "Sicilian Defense"], ["Sicilian Defense: Najdorf Variation", "B90", "Sicilian Defense"],
+    ]);
+    expect(await listGames(db, owner, { family: "Sicilian Defense", limit: 1 })).toHaveLength(1);
+    expect((await listGames(db, owner, { family: null })).map(item => item.openingName)).toEqual([null]);
+    expect(await listGames(db, owner, { family: "Sicilian Defense: Najdorf Variation" })).toEqual([]);
+    // Another owner's games are neither listed nor counted.
+    expect(await listGames(db, stranger, { family: "Italian Game" })).toEqual([]);
+
+    expect(await openingOverview(db, owner)).toEqual([
+      { family: "Sicilian Defense", games: 4, white: { wins: 1, draws: 1, losses: 0 }, black: { wins: 0, draws: 0, losses: 1 }, score: 50 },
+      { family: "Italian Game", games: 1, white: { wins: 0, draws: 0, losses: 1 }, black: { wins: 0, draws: 0, losses: 0 }, score: 0 },
+      { family: null, games: 1, white: { wins: 1, draws: 0, losses: 0 }, black: { wins: 0, draws: 0, losses: 0 }, score: 100 },
+    ]);
+    expect(await openingOverview(db, stranger)).toEqual([{ family: "Sicilian Defense", games: 1, white: { wins: 1, draws: 0, losses: 0 }, black: { wins: 0, draws: 0, losses: 0 }, score: 100 }]);
+  } finally {
+    await db.game.deleteMany({ where: { ownerId: { in: [owner, stranger] } } });
+    await db.user.deleteMany({ where: { id: { in: [owner, stranger] } } });
+  }
 });
 it("returns null for missing IDs", async () => {
   expect(await findGame(db, randomUUID(), ownerId)).toBeNull();

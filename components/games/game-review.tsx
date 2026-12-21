@@ -10,6 +10,7 @@ import { gameAccuracy, winPercent } from "@/lib/analysis/accuracy";
 import { playLine } from "@/lib/analysis/lines";
 import { isError, reviewMark, type ReviewMark } from "@/lib/analysis/marks";
 import { phaseSpans } from "@/lib/analysis/phases";
+import { UNKNOWN_OPENING, openingFamily, openingFamilyHref } from "@/lib/openings/family";
 import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
 import { boardTheme } from "@/components/chess/board-theme";
 import { ExplorationBoard } from "@/components/chess/exploration-board";
@@ -196,7 +197,10 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
   const details = game.details ?? {};
   const time = metadata.timeControl?.match(/^(\d+)(?:\+(\d+))?$/);
   const timeLabel = time ? `${Number(time[1]) / 60} min${time[2] ? ` + ${time[2]} sec` : ""}` : metadata.timeControl;
-  const openingName = metadata.openingName ?? details.openingName;
+  // The opening is named as far as the selected move has taken it: the name grows over the first moves, then stays.
+  // At the start, and for a game without a name for each move, it is the name the whole game ended up with.
+  const currentOpening = selectedPly > 0 && game.moves.some(move => move.openingName)
+    ? game.moves.slice(0, selectedPly).findLast(move => move.openingName)?.openingName ?? null : metadata.openingName;
   const userWon = metadata.result === (userColor === "WHITE" ? "1-0" : "0-1");
   const outcome = metadata.result === "*" ? null : metadata.result === "1/2-1/2" ? "Draw" : userWon ? "You won" : "You lost";
   const ratingGap = metadata.whiteRating !== undefined && metadata.blackRating !== undefined
@@ -246,6 +250,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
       <p className={styles.chips}>
         <span data-outcome={outcome === "You won" ? "won" : outcome === "You lost" ? "lost" : undefined}>{metadata.result}{outcome ? ` · ${outcome}` : ""}</span>
         {accuracy?.[userColor] != null && <span>{accuracy[userColor].toFixed(1)}% accuracy</span>}
+        {currentOpening && <Link href={openingFamilyHref(openingFamily(currentOpening))} title="All my games in this opening">{currentOpening}</Link>}
         {!complete && <span role="status" data-partial="">Saved analysis: {analyzed.length} of {total} moves{analyzed.length > 0 ? " (partial)" : ""}.</span>}
       </p>
       {complete && <p role="status" className="sr-only">Saved analysis: {analyzed.length} of {total} moves.</p>}
@@ -254,7 +259,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
           <div><dt>Result</dt><dd>{metadata.result}{outcome ? ` · ${outcome}` : ""}</dd></div>
           {metadata.termination && <div><dt>Ending</dt><dd>{metadata.termination}</dd></div>}
           {metadata.playedAt && <div><dt>Date</dt><dd>{metadata.playedAt.slice(0, 10)}</dd></div>}
-          {(openingName || metadata.eco) && <div><dt>Opening</dt><dd>{details.openingUrl && openingName ? <a href={details.openingUrl} target="_blank" rel="noopener noreferrer" className="underline">{openingName}</a> : openingName}{metadata.eco ? `${openingName ? " " : ""}(${metadata.eco})` : ""}</dd></div>}
+          <div><dt>Opening</dt><dd>{metadata.openingName ? <>{metadata.openingName}{metadata.eco ? ` (${metadata.eco})` : ""}<Link href={openingFamilyHref(metadata.openingFamily ?? openingFamily(metadata.openingName))} className="block underline">All my games in this opening</Link></> : UNKNOWN_OPENING}</dd></div>
           {metadata.timeControl && <div><dt>Time control</dt><dd>{timeLabel}</dd></div>}
           <div><dt>Length</dt><dd>{Math.ceil(total / 2)} moves{durationLabel ? ` · ${durationLabel}` : ""}</dd></div>
           {accuracy && <div><dt>Accuracy</dt><dd>{(["WHITE", "BLACK"] as const).flatMap(color => accuracy[color] === null ? [] : [`${color === "WHITE" ? "White" : "Black"} ${accuracy[color].toFixed(1)}%`]).join(" · ")}</dd></div>}

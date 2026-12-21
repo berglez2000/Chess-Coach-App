@@ -3,6 +3,7 @@ import { Chess } from "chess.js";
 import type { GameResult, ParsedGame } from "@/types/game";
 import { PgnParseError } from "./error";
 import { mainlineText } from "./mainline";
+import { classifyOpening } from "@/lib/openings/classify";
 
 const results = new Set<string>(["1-0", "0-1", "1/2-1/2", "*"]);
 
@@ -78,6 +79,8 @@ export function parsePgn(input: string): ParsedGame {
     throw new PgnParseError("UNSUPPORTED_PGN", "Analysis null moves are not supported in a game PGN.");
   }
   const display = pgnReviewMetadata(source);
+  // The opening is named from the positions played. Opening and ECO headers are ignored, so every source gets the same names.
+  const opening = classifyOpening(history[0].before, history.map(move => move.after));
   return {
     pgn: input,
     initialFen: history[0].before,
@@ -88,7 +91,7 @@ export function parsePgn(input: string): ParsedGame {
       result: (markers[0]?.[0] ?? headers.Result ?? "*") as GameResult,
       playedAt: playedAt(headers.Date), event: optional(headers.Event),
       site: optional(headers.Site), round: optional(headers.Round),
-      openingName: optional(headers.Opening), eco: optional(headers.ECO),
+      openingName: opening?.name ?? null, eco: opening?.eco ?? null, openingFamily: opening?.family ?? null,
       timeControl: optional(headers.TimeControl), termination: optional(headers.Termination),
     },
     moves: history.map((move, index) => ({

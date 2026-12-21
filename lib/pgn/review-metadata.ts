@@ -52,9 +52,6 @@ export function pgnReviewMetadata(pgn: string) {
 }
 
 export interface PgnGameDetails {
-  /** Opening name from an Opening header or a chess.com ECOUrl slug. */
-  openingName?: string;
-  openingUrl?: string;
   /** Link back to the game on the source site (https only). */
   gameUrl?: string;
   sourceSite?: string;
@@ -82,13 +79,6 @@ function utcTimestamp(date: string | undefined, time: string | undefined) {
 /** Extra review context from PGN headers (chess.com, lichess and generic exports). */
 export function pgnGameDetails(headers: Record<string, string>): PgnGameDetails {
   const details: PgnGameDetails = {};
-  const openingUrl = safeUrl(headers.ECOUrl);
-  if (headers.Opening?.trim() && headers.Opening !== "?") details.openingName = headers.Opening.trim();
-  else if (openingUrl) {
-    const slug = decodeURIComponent(new URL(openingUrl).pathname.split("/").filter(Boolean).pop() ?? "");
-    if (slug) details.openingName = slug.replace(/-/g, " ").replace(/\s+/g, " ").trim();
-  }
-  if (openingUrl) details.openingUrl = openingUrl;
   const gameUrl = safeUrl(headers.Link) ?? safeUrl(headers.Site);
   if (gameUrl) details.gameUrl = gameUrl;
   if (headers.Site?.trim() && headers.Site !== "?" && !safeUrl(headers.Site)) details.sourceSite = headers.Site.trim();

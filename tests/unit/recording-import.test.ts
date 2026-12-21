@@ -29,6 +29,12 @@ it("scopes retry keys to the owner and rejects a changed snapshot", async () => 
   await expect(a.create(parsePgn("1. d4 *"), "WHITE", recordingId)).rejects.toThrow("snapshot differs");
   await expect(a.create(game, "BLACK", recordingId)).rejects.toThrow("snapshot differs");
 });
+it("names the opening of a recorded board game like any other import", async () => {
+  const { db, create } = database();
+  const saved = await importGame({ userColor: "WHITE", pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4 *", recordingId }, createImportRepository(db, "owner"));
+  expect(saved).toHaveProperty("gameId");
+  expect(create.mock.calls[0][0].data).toMatchObject({ openingName: "Italian Game", eco: "C50", openingFamily: "Italian Game" });
+});
 it("validates recording IDs before calling the repository", async () => {
   const create = vi.fn();
   expect(await importGame({ userColor: "WHITE", pgn: "1. e4 *", recordingId: "bad" }, { create })).toHaveProperty("error");

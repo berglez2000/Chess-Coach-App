@@ -3,7 +3,7 @@
 #   /opt/chess-coach/app/deploy/02-deploy.sh            # pull latest main and deploy
 #   /opt/chess-coach/app/deploy/02-deploy.sh --no-pull  # redeploy current checkout
 #
-# Steps: git pull -> npm ci -> next build -> prisma migrate deploy -> restart service.
+# Steps: git pull -> npm ci -> next build -> prisma migrate deploy -> name openings -> restart service.
 # Build happens before restart, so a failed build leaves the running version untouched.
 set -euo pipefail
 
@@ -34,6 +34,10 @@ npm run build
 
 echo "== Applying database migrations"
 npx prisma migrate deploy
+
+echo "== Naming openings"
+# Names the opening of every saved game from our own opening book. Safe to repeat: only games whose name changes are written.
+npm run --silent openings:backfill
 
 echo "== Restarting service"
 # The chess user may restart only this one unit (see sudoers rule installed by 01-server-setup.sh).

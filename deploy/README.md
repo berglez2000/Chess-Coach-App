@@ -65,7 +65,7 @@ sudo -iu chess git clone git@github.com:berglez2000/Chess-Coach-App.git /opt/che
 sudo -iu chess /opt/chess-coach/app/deploy/02-deploy.sh --no-pull
 ```
 
-The deploy script runs `npm ci`, `next build`, `prisma migrate deploy`, then restarts the service and curls it. First build takes a few minutes. Then:
+The deploy script runs `npm ci`, `next build`, `prisma migrate deploy`, names the openings of saved games (`npm run openings:backfill`), then restarts the service and curls it. First build takes a few minutes. Then:
 
 ```bash
 systemctl status chess-coach

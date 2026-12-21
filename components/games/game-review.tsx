@@ -8,8 +8,9 @@ import type { ChessColor } from "@/types/game";
 import type { AnalysisStatus, ReviewGame } from "@/types/saved-game";
 import { gameAccuracy, winPercent } from "@/lib/analysis/accuracy";
 import { playLine } from "@/lib/analysis/lines";
-import { isError, reviewMark, type ReviewMark } from "@/lib/analysis/marks";
+import { isError, reviewMark } from "@/lib/analysis/marks";
 import { phaseSpans } from "@/lib/analysis/phases";
+import { bookMoment, moveVerdict } from "@/lib/analysis/verdict";
 import { UNKNOWN_OPENING, openingFamily, openingFamilyHref } from "@/lib/openings/family";
 import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
 import { boardTheme } from "@/components/chess/board-theme";
@@ -34,18 +35,6 @@ type Line = { kind: "best" | "explain"; index: number };
 /** What the panel shows: the summary a review opens on, the game move by move, or the closing cards after the last move. */
 type View = "summary" | "moves" | "closing";
 const tabs = ["coaching", "engine"] as const;
-
-function verdict(mark: ReviewMark | null, best: string | null): string {
-  switch (mark) {
-    case "best": return "The engine would have played this too.";
-    case "excellent": return best ? `Almost as good as the engine’s ${best}.` : "Almost as good as the engine’s choice.";
-    case "good": return best ? `A sound move. ${best} was a little stronger.` : "A sound move.";
-    case "inaccuracy": return best ? `${best} was more accurate.` : "There was a more accurate move.";
-    case "mistake": return best ? `${best} was clearly better.` : "There was a clearly better move.";
-    case "blunder": return best ? `This gives away a lot. ${best} was the move.` : "This gives away a lot.";
-    default: return "";
-  }
-}
 
 function formatCategory(category: string): string {
   const [group, name] = category.split(".");
@@ -241,6 +230,9 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
     ];
   }, [mark, bestLine, replyLine]);
   const shownMark: DisplayMark | null = selectedMove?.positiveHighlight ? "highlight" : mark;
+  // The coach's line on a move it wrote nothing about: the opening, a forced mate, what an error cost, or the plain mark.
+  const verdict = selectedMove ? moveVerdict({ move: selectedMove, mark, previousMark: selectedPly > 1 ? marks[selectedPly - 2] : null,
+    book: bookMoment(game.moves, selectedPly - 1), reply: replyLine[1]?.san, userColor, spent, baseSeconds: details.baseSeconds }) : "";
   const boardMark = !line ? shownMark : line.index !== 1 ? null : line.kind === "best" ? "best" : shownMark;
   const evaluation = line ? (line.kind === "best" || line.index === 0 ? analysis?.before : analysis?.after) : selectedPly === 0 ? game.moves[0]?.analysis?.before : analysis?.after;
 
@@ -338,7 +330,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
           <h2 className={styles.bubbleTitle}>{mark ? `${selectedMove.san} ${MARKS[mark].phrase}` : moveLabel}</h2>
           {analysis?.after && <span className={styles.evalChip}>{shortEvaluation(analysis.after)}</span>}
         </div>
-        <p className={styles.bubbleText}>{coaching?.headline ?? (verdict(mark, analysis?.bestMoveSan ?? null)
+        <p className={styles.bubbleText}>{coaching?.headline ?? (verdict
           || (analysis ? "The saved engine results are too thin to rate this move." : status === "ENGINE_RUNNING" ? "The engine is still analyzing this game." : "This move has not been analyzed yet."))}</p>
         {(selectedMove.pgnAnnotation || selectedMove.pgnComment) && <p className={styles.pgn}><span className="font-semibold">From your PGN: </span>{selectedMove.pgnAnnotation && <span className="font-mono font-semibold">{selectedMove.san}{selectedMove.pgnAnnotation} </span>}{selectedMove.pgnComment}</p>}
         {(selectedMove.positiveHighlight || spent !== undefined) && <p className={styles.meta}>{selectedMove.positiveHighlight && <span>Positive highlight</span>}{spent !== undefined && <span>{spent} s spent</span>}</p>}

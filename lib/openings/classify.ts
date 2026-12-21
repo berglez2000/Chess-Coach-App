@@ -3,7 +3,7 @@ import { DEFAULT_POSITION } from "chess.js";
 import book from "./eco.json";
 import type { OpeningBook } from "./build";
 import { positionKey } from "./epd";
-import { openingFamily } from "./family";
+import { OPENING_BOOK_PLIES, openingFamily } from "./family";
 
 export interface OpeningClassification {
   eco: string;
@@ -15,8 +15,6 @@ export interface OpeningClassification {
 
 const openings: OpeningBook = book;
 const START = positionKey(DEFAULT_POSITION);
-/** Opening names are looked for in the first 40 half-moves only. */
-const MAX_PLIES = 40;
 /** After this many half-moves in a row outside the book, the game is taken to have left it for good. */
 const MAX_MISSES = 12;
 
@@ -29,7 +27,7 @@ export function openingNamesByPly(initialFen: string, fensAfter: string[]): (Ope
   const names: (OpeningClassification | null)[] = fensAfter.map(() => null);
   if (positionKey(initialFen) !== START) return names;
   let misses = 0;
-  for (let index = 0; index < Math.min(fensAfter.length, MAX_PLIES) && misses < MAX_MISSES; index++) {
+  for (let index = 0; index < Math.min(fensAfter.length, OPENING_BOOK_PLIES) && misses < MAX_MISSES; index++) {
     const key = positionKey(fensAfter[index]);
     const entry = Object.hasOwn(openings, key) ? openings[key] : undefined;
     if (!entry) { misses++; continue; }

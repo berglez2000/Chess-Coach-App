@@ -97,6 +97,23 @@ it("does not count the opponent's errors as the player's key moments", () => {
   expect(screen.queryByRole("button", { name: /Next key moment/ })).toBeNull();
 });
 
+it("names the opening for a book move and what a serious error allows", () => {
+  const parsed = parsePgn("1. e4 d5 *");
+  const score = (value: number, pv: string[] = []) => ({ perspective: "WHITE" as const, score: { kind: "cp" as const, value, bound: "exact" as const }, depth: 12, pv });
+  const game: ReviewGame = { ...parsed, moves: [
+    { ...parsed.moves[0], openingName: "King's Pawn Game", analysis: { ...analysis, before: score(30), after: score(25), quality: "normal", cpLoss: 5 } },
+    { ...parsed.moves[1], analysis: { ...analysis, before: score(0), after: score(400, ["e4d5"]), bestMoveSan: "e5", pvSan: ["e5"] } },
+  ] };
+  render(<GameReview game={game} userColor="WHITE" status="ENGINE_COMPLETED" />);
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+  const coaching = screen.getByRole("region", { name: "Coaching" });
+  expect(coaching).toHaveTextContent("e4 is excellent");
+  expect(coaching).toHaveTextContent("Book move. This is the King's Pawn Game.");
+  fireEvent.click(screen.getByRole("button", { name: "Next move" }));
+  expect(coaching).toHaveTextContent("d5 is a blunder");
+  expect(coaching).toHaveTextContent("This allows exd5 and turns a level position into a losing one. e5 kept the game level.");
+});
+
 it("steps through the better line on the board without changing the game", async () => {
   const { piece, unchanged } = mistakeReview();
   fireEvent.click(screen.getByRole("button", { name: "Start review" }));

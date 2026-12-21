@@ -24,10 +24,10 @@ describe("Game replay", () => {
     await expectBoard(game.initialFen);
     const board = screen.getByRole("img", { name: /Game position/ });
     expect(board.querySelector("[data-square]")).toHaveAttribute("data-square", color === "WHITE" ? "a8" : "h1");
-    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    // The review opens on its summary; the move controls arrive with the first move.
+    expect(screen.queryByRole("navigation", { name: "Move navigation" })).toBeNull();
     for (const move of game.moves) {
-      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      fireEvent.click(screen.getByRole("button", { name: move.ply === 1 ? "Start review" : "Next" }));
       await expectBoard(move.fenAfter);
       expect(screen.getByRole("button", { name: `${move.moveNumber}. ${move.color === "WHITE" ? "White" : "Black"} ${move.san}` })).toHaveAttribute("aria-current", "step");
     }
@@ -37,12 +37,15 @@ describe("Game replay", () => {
       fireEvent.click(screen.getByRole("button", { name: "Previous" }));
       await expectBoard(move.fenBefore);
     }
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
     expect(screen.getByText("Initial position · Half-move 0 of 10")).toBeVisible();
   }, 15000);
 
   it("selects resulting positions directly and supports Start/End", async () => {
     const game = parsePgn(pgn);
     render(<GameReview game={game} userColor="WHITE" status="ENGINE_COMPLETED" />);
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     fireEvent.click(screen.getByRole("button", { name: "5. White O-O" }));
     await expectBoard(game.moves[8].fenAfter);
     expect(screen.getByText("Move 5. O-O · Half-move 9 of 10")).toBeVisible();
@@ -57,6 +60,7 @@ describe("Game replay", () => {
     const game = parsePgn('[SetUp "1"]\n[FEN "7k/8/8/8/8/8/8/KR6 b - - 0 23"]\n23... Kh7 24. Rb2 Kh6 *');
     render(<GameReview game={game} userColor="BLACK" status="ENGINE_COMPLETED" />);
     await expectBoard(game.initialFen);
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     const firstRow = screen.getByRole("row", { name: /23\./ });
     expect(within(firstRow).getAllByRole("cell")[0]).toHaveTextContent("—");
     fireEvent.click(screen.getByRole("button", { name: "23. Black Kh7" }));
@@ -83,7 +87,7 @@ describe("Flip board", () => {
     const board = screen.getByRole("img", { name: /Game position/ });
     expect(board).toHaveAccessibleName(/White at the bottom/);
     // advance one ply
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     expect(screen.getByText(/Half-move 1 of/)).toBeVisible();
     // flip
     fireEvent.click(screen.getByRole("button", { name: "Flip board" }));
@@ -98,6 +102,7 @@ describe("Flip board", () => {
   it("flip button aria-pressed reflects state", () => {
     const game = parsePgn(pgn);
     render(<GameReview game={game} userColor="WHITE" status="ENGINE_COMPLETED" />);
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     const btn = screen.getByRole("button", { name: "Flip board" });
     expect(btn).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(btn);
@@ -109,6 +114,7 @@ describe("Flip board", () => {
     render(<GameReview game={game} userColor="BLACK" status="ENGINE_COMPLETED" />);
     const board = screen.getByRole("img", { name: /Game position/ });
     expect(board).toHaveAccessibleName(/Black at the bottom/);
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     fireEvent.click(screen.getByRole("button", { name: "Flip board" }));
     expect(board).toHaveAccessibleName(/White at the bottom/);
   });
@@ -154,6 +160,8 @@ describe("Keyboard navigation", () => {
 
   it("scrolls the move list, not the page, to the selected move", () => {
     render(<GameReview game={parsePgn(pgn)} userColor="WHITE" status="ENGINE_COMPLETED" />);
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
     const rect = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
     const list = screen.getByRole("table", { name: "Game moves" }).parentElement!;
     list.getBoundingClientRect = rect(100, 300);
@@ -175,7 +183,7 @@ it("shows supplied player ratings and clocks, follows replay and hides missing c
   render(<GameReview game={game} userColor="WHITE" status="PENDING" />);
   expect(screen.getByText("(1719)")).toBeVisible();
   expect(screen.queryByLabelText("Aljaz clock")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   expect(screen.getByLabelText("Aljaz clock")).toHaveTextContent("9:58");
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(screen.getByLabelText("Opponent clock")).toHaveTextContent("9:55");
@@ -189,12 +197,13 @@ it("shows supplied player ratings and clocks, follows replay and hides missing c
 
 it("switches review tabs by keyboard without advancing replay", () => {
   render(<GameReview game={parsePgn("1. e4 e5 *")} userColor="WHITE" status="PENDING" />);
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   const coaching = screen.getByRole("tab", { name: "Coaching" });
   expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Coaching");
   fireEvent.keyDown(coaching, { key: "ArrowRight" });
   expect(screen.getByRole("tab", { name: "Engine" })).toHaveFocus();
   expect(screen.getByRole("tab", { name: "Engine" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByText(/Half-move 0 of/)).toBeVisible();
+  expect(screen.getByText(/Half-move 1 of/)).toBeVisible();
   expect(screen.getByRole("region", { name: "Engine analysis" })).toBeVisible();
   expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Engine");
   // The moves stay beside either panel.
@@ -233,6 +242,8 @@ it("plays through the game on its own and stops for any manual step", () => {
   vi.useFakeTimers();
   try {
     render(<GameReview game={parsePgn("1. e4 e5 2. Nf3 *")} userColor="WHITE" status="PENDING" />);
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
     const toggle = screen.getByRole("button", { name: "Play moves" });
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -266,12 +277,13 @@ it("jumps to a move from the evaluation graph, which appears once there is analy
   const analyzed = { ...game, moves: game.moves.map((move, index) => ({ ...move, analysis: { before: evaluation(index < 8 ? 20 : 600), after: evaluation(index < 7 ? 20 : 600),
     quality: "normal" as const, reason: "cp_loss", cpLoss: 0, bestMoveSan: null, pvSan: [], runId: "run", analyzedAt: "2026-01-01T00:00:00.000Z" } })) };
   render(<GameReview game={analyzed} userColor="WHITE" status="ENGINE_COMPLETED" />);
-  const graph = screen.getByRole("slider", { name: "Game timeline" });
-  expect(graph).toHaveAttribute("aria-valuemax", "10");
-  expect(graph).toHaveAttribute("aria-valuetext", "Initial position");
-  graph.getBoundingClientRect = () => ({ left: 100, width: 500 }) as DOMRect;
-  fireEvent.pointerDown(graph, { clientX: 100 + 500 * 0.8, pointerId: 1 });
+  // The summary shows the graph first; the same graph then stays under the move list.
+  const timeline = () => { const graph = screen.getByRole("slider", { name: "Game timeline" }); graph.getBoundingClientRect = () => ({ left: 100, width: 500 }) as DOMRect; return graph; };
+  expect(timeline()).toHaveAttribute("aria-valuemax", "10");
+  expect(timeline()).toHaveAttribute("aria-valuetext", "Initial position");
+  fireEvent.pointerDown(timeline(), { clientX: 100 + 500 * 0.8, pointerId: 1 });
   expect(screen.getByText("Move 4... Nf6 · Half-move 8 of 10")).toBeVisible();
+  const graph = timeline();
   expect(graph).toHaveAttribute("aria-valuetext", "Move 4… Nf6");
   expect(screen.getByRole("button", { name: "4. Black Nf6 — blunder" })).toHaveAttribute("aria-current", "step");
   // Only errors get a dot, and the opponent's blunder is not one of the player's key moments.

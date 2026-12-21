@@ -26,7 +26,7 @@ it("plays the selected position on against the engine and returns to the review"
   const game = parsePgn("1. e4 e5 2. Nf3 *");
   const engine = stubEngine("e7e5", "b8c6", new Response(JSON.stringify({ error: { message: "Stockfish could not reply. Check the engine configuration and retry." } }), { status: 503 }), "g8f6");
   render(<GameReview game={game} userColor="WHITE" status="ENGINE_COMPLETED" />);
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   fireEvent.click(screen.getByRole("button", { name: "Play on against the engine" }));
 
   // After 1. e4 it is Black's move, so the engine replies first.
@@ -64,6 +64,9 @@ it("lets the player move first, promote, and win", async () => {
   HTMLDialogElement.prototype.showModal = function() { this.setAttribute("open", ""); };
   const engine = stubEngine();
   render(<GameReview game={parsePgn('[SetUp "1"]\n[FEN "k7/2P5/1K6/8/8/8/8/8 w - - 0 1"]\n\n1. Kc6 *')} userColor="WHITE" status="PENDING" />);
+  // The review opens on its summary; the position to play on from is the one before the first move.
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
   fireEvent.click(screen.getByRole("button", { name: "Play on against the engine" }));
   expect(status()).toHaveTextContent("Your turn");
   fireEvent.click(board().querySelector('[data-square="c7"]')!); fireEvent.click(board().querySelector('[data-square="c8"]')!);
@@ -77,6 +80,7 @@ it("lets the player move first, promote, and win", async () => {
 
 it("cannot play on from a finished position", () => {
   render(<GameReview game={parsePgn("1. f3 e5 2. g4 Qh4# 0-1")} userColor="WHITE" status="PENDING" />);
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   fireEvent.click(screen.getByRole("button", { name: "End" }));
   expect(screen.getByRole("button", { name: "Play on against the engine" })).toBeDisabled();
 });

@@ -75,7 +75,7 @@ it("promotes with the shared picker and respects terminal positions", () => {
 it("offers opt-in analysis in review/exploration and opening authoring while concealing practice", () => {
   const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
   const review = render(<GameReview game={parsePgn("1. e4 e5 *")} userColor="BLACK" status="ENGINE_COMPLETED" />);
-  fireEvent.click(screen.getByRole("tab", { name: "Engine" })); expect(screen.getByRole("button", { name: "Analyze position" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Start review" })); fireEvent.click(screen.getByRole("tab", { name: "Engine" })); expect(screen.getByRole("button", { name: "Analyze position" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Explore position" })); expect(screen.getByRole("button", { name: "Analyze position" })).toBeVisible(); expect(fetcher).not.toHaveBeenCalled(); review.unmount();
   const editor = render(<OpeningEditor />); expect(screen.getByRole("button", { name: "Analyze position" })).toBeVisible(); expect(fetcher).not.toHaveBeenCalled(); editor.unmount();
   render(<OpeningPractice content={{ ...EMPTY_OPENING, name: "Private line", lines: [{ name: "Line", moves: ["e2e4", "e7e5"] }] }} />);

@@ -1,49 +1,25 @@
 import { PROVIDERS } from "@/lib/coaching/providers";
 import type { ReviewMark } from "@/lib/analysis/marks";
-import type { GameCoachingSummary, ReviewGame, AnalysisStatus } from "@/types/saved-game";
+import type { GameCoachingSummary, ReviewGame } from "@/types/saved-game";
 import { MARKS } from "./move-mark";
 
-export function CoachingSummaryPanel({ coaching, moves, marks = [], status, onSelectPly }: {
+/** Everything the coach wrote about the game. The summary and the closing cards show the short version. */
+export function CoachingSummaryPanel({ coaching, moves, marks = [], open = false, onSelectPly }: {
   coaching: GameCoachingSummary | null | undefined;
   moves: ReviewGame["moves"];
   /** The review mark of each move, by index: the same verdict the board and move list show. */
   marks?: (ReviewMark | null)[];
-  status: AnalysisStatus;
+  /** Start unfolded, where there is room for it beside the board. */
+  open?: boolean;
   onSelectPly: (ply: number) => void;
 }) {
   const positiveMoves = moves.filter(m => m.positiveHighlight);
   const annotatedMoves = moves.filter(m => m.coaching);
-
-  if (!coaching) {
-    if (status === "COMPLETED") {
-      return (
-        <section aria-labelledby="coaching-summary-heading" className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 id="coaching-summary-heading" className="text-lg font-semibold">Coaching summary</h3>
-          <p className="mt-4 text-sm">Coaching summary unavailable. Saved moves and engine results remain available below.</p>
-        </section>
-      );
-    }
-    if (status === "FAILED") {
-      return (
-        <section aria-labelledby="coaching-summary-heading" className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 id="coaching-summary-heading" className="text-lg font-semibold">Coaching summary</h3>
-          <p className="mt-4 text-sm">Coaching could not be generated. Use the retry button above.</p>
-        </section>
-      );
-    }
-    return null;
-  }
+  if (!coaching) return null;
 
   return (
-    <section aria-labelledby="coaching-summary-heading" className="@container mt-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-      <h3 id="coaching-summary-heading" className="text-lg font-semibold">Coaching summary</h3>
-      {/* Columns follow the card's own width: it is narrow beside the board on very wide screens. */}
-      <div className="mt-4 grid gap-5 text-sm leading-relaxed @2xl:grid-cols-3">
-        <div><h4 className="mb-2 font-semibold">Your main takeaway</h4><p>{coaching.summary}</p></div>
-        {coaching.strengths[0] && <div><h4 className="mb-2 font-semibold">A strength to keep</h4><p>{coaching.strengths[0]}</p></div>}
-        {coaching.improvements[0] && <div><h4 className="mb-2 font-semibold">Next time you play</h4><p>{coaching.improvements[0]}</p></div>}
-      </div>
-      <details className="mt-6 border-t border-[var(--border)] pt-4"><summary className="cursor-pointer text-sm font-semibold">Read full review</summary>
+    <section aria-label="Full coaching review" className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface)] p-5">
+      <details open={open || undefined}><summary className="cursor-pointer text-sm font-semibold">Read full review</summary>
       <p className="mt-2 text-sm">Coached by {PROVIDERS[coaching.provider].label} · {coaching.model}</p>
 
       {coaching.strengths.length > 0 && (

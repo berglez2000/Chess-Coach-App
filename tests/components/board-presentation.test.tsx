@@ -33,7 +33,7 @@ it("slides custom pieces for 200ms and restores the displayed move's highlights 
     const { container } = render(<GameReview game={parsePgn("1. e4 e5 *")} userColor="WHITE" status="PENDING" />);
     const square = (name: string) => container.querySelector(`[data-square="${name}"]`)!;
     expect(square("e2").querySelector("img")).toHaveAttribute("src", "/images/wp.png");
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     expect(square("e2").querySelector("[data-piece]")).toHaveStyle({ transform: "translate(0px, -128px)", transition: "transform 200ms" });
     expect(square("e2").lastElementChild).toHaveStyle({ backgroundColor: boardTheme.lastMoveFrom });
     expect(square("e4").lastElementChild).toHaveStyle({ backgroundColor: boardTheme.lastMoveTo });

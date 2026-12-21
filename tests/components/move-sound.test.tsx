@@ -20,7 +20,7 @@ it("plays only on navigation and respects mute and replay boundaries", () => {
   expect(play).not.toHaveBeenCalled();
   fireEvent.keyDown(document, { key: "ArrowLeft" });
   expect(play).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   expect(play).toHaveBeenCalledTimes(1);
   expect((play.mock.instances[0] as HTMLMediaElement).src).toContain("/sounds/move-self.mp3");
   fireEvent.click(screen.getByRole("button", { name: "Flip board" }));
@@ -28,7 +28,9 @@ it("plays only on navigation and respects mute and replay boundaries", () => {
   fireEvent.keyDown(document, { key: "ArrowRight" });
   expect(play).toHaveBeenCalledTimes(2);
   expect((play.mock.instances[1] as HTMLMediaElement).src).toContain("/sounds/game-end.webm");
+  // Past the last move are the closing cards; going there and back replays nothing.
   fireEvent.keyDown(document, { key: "ArrowRight" });
+  fireEvent.keyDown(document, { key: "ArrowLeft" });
   expect(play).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "Mute sounds" }));
   fireEvent.click(screen.getByRole("button", { name: "Previous" }));

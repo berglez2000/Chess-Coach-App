@@ -36,6 +36,7 @@ test("review notes and engine practice", async ({ page, browser }) => {
   await expect(page.getByRole("region", { name: "Your note on this game" })).toContainText("Review the middlegame plan.");
 
   const moves = page.getByRole("table", { name: "Game moves" });
+  await page.getByRole("button", { name: "Start review" }).click();
   await moves.getByRole("button", { name: /^3\. White Bb5/ }).click();
   await page.getByRole("button", { name: "+ Add a note on 3. Bb5" }).click();
   await page.getByLabel("Your note on 3. Bb5").fill("Ruy Lopez: pressure on e5 through the knight.");
@@ -46,6 +47,7 @@ test("review notes and engine practice", async ({ page, browser }) => {
 
   await page.reload();
   await expect(page.getByRole("region", { name: "Your note on this game" })).toContainText("Comfortable opening.");
+  await page.getByRole("button", { name: "Start review" }).click();
   await moves.getByRole("button", { name: /^3\. White Bb5.* — Has your note$/ }).click();
   await expect(page.getByRole("region", { name: "Your note on 3. Bb5" })).toContainText("pressure on e5");
   await page.getByRole("button", { name: "Edit note on this game" }).click();
@@ -69,6 +71,7 @@ test("review notes and engine practice", async ({ page, browser }) => {
     const board = new Chess(input.startFen); for (const move of input.moves) board.move(move);
     await route.fulfill({ json: { fen: board.fen(), move: "d7d6" } });
   });
+  await page.getByRole("button", { name: "Start review" }).click();
   await moves.getByRole("button", { name: /^5\. Black Be7/ }).click();
   await page.getByRole("button", { name: "Play on against the engine" }).click();
   const status = page.getByRole("status", { name: "Practice status" });

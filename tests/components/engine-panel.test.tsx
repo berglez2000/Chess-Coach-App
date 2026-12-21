@@ -16,6 +16,8 @@ it.each(["WHITE", "BLACK"] as const)("synchronizes marker, board and after-move 
   const parsed = parsePgn("1. e4 e5 *");
   const game: ReviewGame = { ...parsed, moves: parsed.moves.map((move, index) => ({ ...move, analysis: index === 0 ? analysis : null })) };
   const { container } = render(<GameReview game={game} userColor={color} status="ENGINE_COMPLETED" />);
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
   fireEvent.click(screen.getByRole("tab", { name: "Engine" }));
   expect(screen.getByText("Starting position").nextElementSibling).toHaveTextContent("+0.50 pawns");
   expect(screen.getByRole("img", { name: "Stockfish evaluation: +0.50 pawns" })).toBeVisible();
@@ -66,11 +68,11 @@ const arrowColors = () => [...document.querySelectorAll("path[marker-end]")].map
 
 it("jumps to the player's own key moments and shows the verdict, the better move and its punishment on the board", () => {
   mistakeReview();
-  const coaching = screen.getByRole("region", { name: "Coaching" });
-  expect(coaching).toHaveTextContent("1 key moment in your play");
+  expect(screen.getByRole("region", { name: "Game summary" })).toHaveTextContent("1 key moment in your play");
   expect(arrowColors()).toEqual([]);
-  fireEvent.click(screen.getByRole("button", { name: "Review key moments" }));
+  fireEvent.click(screen.getByRole("button", { name: "Review key moments (1)" }));
   expect(screen.getByText("Move 1. e4 · Half-move 1 of 2")).toBeVisible();
+  const coaching = screen.getByRole("region", { name: "Coaching" });
   expect(coaching).toHaveTextContent("e4 is a mistake");
   expect(coaching).toHaveTextContent("d4 was clearly better.");
   expect(coaching).toHaveTextContent("-0.8");
@@ -82,20 +84,22 @@ it("jumps to the player's own key moments and shows the verdict, the better move
   fireEvent.click(screen.getByRole("button", { name: "Next move" }));
   expect(screen.getByText("Move 1... e5 · Half-move 2 of 2")).toBeVisible();
   expect(arrowColors()).toEqual([]);
-  expect(screen.getByRole("button", { name: "Next move" })).toBeDisabled();
+  // After the last move the way forward is the closing cards.
+  expect(screen.queryByRole("button", { name: "Next move" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Finish review →" })).toBeVisible();
 });
 
 it("does not count the opponent's errors as the player's key moments", () => {
   mistakeReview("BLACK");
-  expect(screen.queryByRole("button", { name: "Review key moments" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Start review →" }));
+  expect(screen.queryByRole("button", { name: /key moments/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   expect(screen.getByRole("region", { name: "Coaching" })).toHaveTextContent("e4 is a mistake");
   expect(screen.queryByRole("button", { name: /Next key moment/ })).toBeNull();
 });
 
 it("steps through the better line on the board without changing the game", async () => {
   const { piece, unchanged } = mistakeReview();
-  fireEvent.click(screen.getByRole("button", { name: "1. White e4 — mistake" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   await piece("e4", "wP");
   fireEvent.click(screen.getByRole("button", { name: "Best" }));
   await piece("d4", "wP"); await piece("e4", null);
@@ -139,7 +143,7 @@ it("explains a move by playing on what follows it, with the coach's words when t
   const game: ReviewGame = { ...parsed, moves: parsed.moves.map((move, i) => ({ ...move, analysis: i === 0 ? analysis : null, coaching: i === 0 ? coaching : null })) };
   const { container } = render(<GameReview game={game} userColor="WHITE" status="COMPLETED" />);
   const piece = (square: string, value: string | null) => waitFor(() => expect(container.querySelector(`[data-square="${square}"] [data-piece]`)?.getAttribute("data-piece") ?? null).toBe(value));
-  fireEvent.click(screen.getByRole("button", { name: "1. White e4 — mistake" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   const region = screen.getByRole("region", { name: "Coaching" });
   // One sentence first; the full explanation waits for the request.
   expect(region).toHaveTextContent("Check the centre first");

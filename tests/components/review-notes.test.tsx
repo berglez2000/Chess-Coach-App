@@ -15,7 +15,7 @@ function stubSave(failure?: string) {
 
 it("offers no notes for a game that is not saved", () => {
   render(<GameReview game={parsePgn("1. e4 e5 *")} userColor="WHITE" status="ENGINE_COMPLETED" />);
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   expect(screen.queryByRole("button", { name: /Add a note/ })).toBeNull();
 });
 
@@ -31,7 +31,7 @@ it("saves, shows, edits and deletes a note on the game and on a move", async () 
   await waitFor(() => expect(screen.getByRole("region", { name: "Your note on this game" })).toHaveTextContent("Lost the thread in the endgame"));
   expect(save).toHaveBeenLastCalledWith("/api/games/game-1/notes", expect.objectContaining({ method: "PUT", body: JSON.stringify({ ply: null, text: " Lost the thread in the endgame \n" }) }));
 
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   fireEvent.click(screen.getByRole("button", { name: "+ Add a note on 1. e4" }));
   const field = screen.getByLabelText("Your note on 1. e4");
   fireEvent.change(field, { target: { value: "Main line" } });

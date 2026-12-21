@@ -36,7 +36,12 @@
 
 /* As tall as the board and its two player rows, so the move list scrolls inside it and the page stays still. */
 .panel { display: flex; flex-direction: column; min-width: 0; height: calc(var(--board) + 80px); background: var(--surface); border: 1px solid var(--border-light); border-radius: 14px; overflow: hidden; }
-.tabs { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--border-light); }
+.panelHead { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--border-light); }
+.back { display: grid; place-items: center; flex-shrink: 0; width: 44px; border-right: 1px solid var(--border-light); color: var(--fg-3); }
+.back:hover { background: var(--surface-2); color: var(--fg); }
+.back:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
+.panelTitle { align-self: center; padding: 10px 12px; color: var(--fg-3); font-size: 13px; font-weight: 600; }
+.tabs { display: flex; flex: 1; min-width: 0; }
 .tabs button { flex: 1; padding: 10px; color: var(--fg-3); font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; }
 .tabs button[aria-selected="true"] { color: var(--green); border-bottom-color: var(--green); }
 .tabs button:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
@@ -74,22 +79,41 @@
 .nav button[aria-pressed="true"] { color: var(--green); }
 .nav .minor { flex: 0 0 42px; background: transparent; color: var(--fg-3); }
 
-.below { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); align-items: start; gap: 20px; margin-top: 20px; }
-.below > *, .aside > * { margin-top: 0 !important; }
-.gameNote { grid-column: 1 / -1; }
-.summary { padding: 18px 20px; border: 1px solid var(--border-light); border-radius: 14px; background: var(--surface); }
-.summaryHeading { font-size: 16px; font-weight: 600; }
-.accuracy { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.accuracy > div { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 14px; background: var(--surface-2); border-radius: 8px; font-size: 13px; font-weight: 600; }
-.accuracy span { min-width: 0; overflow-wrap: anywhere; }
-.accuracy small { display: block; color: var(--fg-3); font-size: 12px; font-weight: 400; }
-.accuracy strong { margin-left: auto; font-size: 22px; font-variant-numeric: tabular-nums; }
-.counts { width: 100%; margin-top: 14px; font-size: 13px; border-collapse: collapse; }
-.counts th { font-weight: 500; text-align: left; }
-.counts thead th { padding: 0 0 6px 10px; font-size: 12px; color: var(--fg-3); text-align: right; overflow-wrap: anywhere; }
-.counts tbody th { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
-.counts td { width: 30%; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The summary and the closing cards take over the whole panel: a scrolling body with its actions pinned below. */
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.screenBody { flex: 1; display: grid; align-content: start; gap: 14px; min-height: 0; padding: 14px; overflow-y: auto; }
+.screenFoot { flex-shrink: 0; display: grid; gap: 10px; padding: 12px 14px 14px; border-top: 1px solid var(--border-light); }
+.screenFoot > .action { min-height: 46px; font-size: 15px; }
+.lead { font-size: 15px; line-height: 1.5; }
+/* Both players side by side: the numbers below line up under their cards. */
+.players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.players > div { min-width: 0; padding: 10px 12px; background: var(--surface-2); border-radius: 10px; text-align: center; }
+.players p { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.players p span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.players strong { display: block; margin-top: 6px; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.players small { color: var(--fg-3); font-size: 12px; }
+.counts { width: 100%; table-layout: fixed; font-size: 13px; border-collapse: collapse; }
+.counts thead th { padding-bottom: 6px; color: var(--fg-3); font-size: 12px; font-weight: 500; text-align: center; overflow-wrap: anywhere; }
+.counts tbody th[scope="row"] { padding: 4px 0; font-weight: 500; text-align: center; }
+/* A fixed width keeps the marks in one column while the labels stay centred between the numbers. */
+.markLabel { display: inline-flex; align-items: center; gap: 8px; width: 108px; text-align: left; }
+.counts td { width: 28%; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.counts td[data-none] { opacity: .45; }
 .counts tbody tr + tr { border-top: 1px solid var(--border-light); }
+.counts th[scope="rowgroup"] { padding: 14px 0 4px; color: var(--fg-3); font-size: 12px; font-weight: 600; text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+.card { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 13.5px; line-height: 1.5; }
+.card header { display: flex; align-items: baseline; gap: 8px; }
+.card h3 { font-size: 14.5px; font-weight: 650; }
+.card header span { color: var(--fg-3); font-size: 12px; }
+.card header strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cardNote { color: var(--fg-2); }
+.chipRow { display: flex; flex-wrap: wrap; gap: 6px; }
+.moveChip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; background: var(--surface-2); font-size: 13px; font-weight: 600; }
+.moveChip:hover { background: var(--surface-3); }
+.lesson strong { display: block; margin-bottom: 2px; color: var(--fg-3); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+
+.below { display: grid; align-items: start; gap: 20px; margin-top: 20px; }
+.below > *, .aside > * { margin-top: 0 !important; }
 
 /* Exploring or playing on keeps the board the size and place it has in the review; its controls run on below. */
 .stage[data-away] .boardColumn { padding-left: 52px; }
@@ -97,6 +121,10 @@
 /* Very wide screens: the summary left of the board, the review panel and the engine right of it. */
 .stage[data-wide] { --board: clamp(420px, min(calc(100dvh - var(--chrome)), calc(100vw - 1400px)), 1280px); grid-template-columns: minmax(260px, 1fr) calc(var(--board) + 52px) minmax(380px, 500px) minmax(260px, 1fr); }
 .aside { display: grid; align-content: start; gap: 16px; min-width: 0; max-height: calc(var(--board) + 80px); overflow-y: auto; }
+/* Docked beside the board, the summary and the phase cards are plain cards beside it rather than screens. */
+div.aside > * { justify-self: end; width: 100%; max-width: 560px; }
+.aside > .screen { flex: none; background: var(--surface); border: 1px solid var(--border-light); border-radius: 14px; }
+.aside > .screen > .screenBody { overflow: visible; }
 section.aside { padding: 16px; background: var(--surface); border: 1px solid var(--border-light); border-radius: 14px; }
 
 /* Narrow windows: the board first, then the panel at its natural height. */
@@ -108,11 +136,9 @@ section.aside { padding: 16px; background: var(--surface); border: 1px solid var
   .top { max-height: none; }
   .moves { flex: none; }
   .moveList { max-height: 300px; }
-  .below { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 599px) {
   .boardRow { gap: 8px; }
   .player { padding-left: 0; font-size: 12px; }
   .clock { font-size: 14px; padding: 3px 8px; }
-  .summary { padding: 14px; }
 }

@@ -69,6 +69,11 @@ for (const color of ["WHITE", "BLACK"] as const) {
     for (const side of ["White", "Black"]) await expect(page.getByRole("group", { name: `${side} accuracy` })).toContainText("82.3%");
     await expect(page.getByRole("group", { name: `${color === "WHITE" ? "White" : "Black"} accuracy` })).toContainText("(you)");
     await expect(page.getByRole("img", { name: `Game position, ${color === "WHITE" ? "White" : "Black"} at the bottom` })).toBeVisible();
+    // The review opens on its summary: the scoreboard and one way in, without the move list.
+    const summary = page.getByRole("region", { name: "Game summary", exact: true });
+    await expect(summary.getByRole("row", { name: /Blunder/ }).getByRole("cell")).toHaveText(["0", "0"]);
+    await expect(summary.getByRole("row", { name: /Opening/ }).getByRole("cell")).toHaveText(["82.3%", "82.3%"]);
+    await expect(page.getByRole("table", { name: "Game moves" })).toHaveCount(0);
     const engineBefore = engineRows(id);
     expect(engineBefore).toHaveLength(10);
     expect(annotationCount(id)).toBe(0);
@@ -90,6 +95,9 @@ for (const color of ["WHITE", "BLACK"] as const) {
     const move = annotated.find(move => move.color === color)!;
     expect(move).toBeDefined();
     const direct = page.getByRole("table", { name: "Game moves" }).getByRole("button", { name: new RegExp(`^${move.moveNumber}\\. ${color === "WHITE" ? "White" : "Black"} ${move.san}`) });
+    await page.screenshot({ path: `test-results/review-summary-${color}.png`, fullPage: true });
+    await page.getByRole("button", { name: "Start review" }).click();
+    await expect(summary).toHaveCount(0);
     await direct.click();
     await expectBoard(page, move.fenAfter);
     await expect(direct).toHaveAttribute("aria-current", "step");
@@ -127,6 +135,19 @@ for (const color of ["WHITE", "BLACK"] as const) {
     await page.keyboard.press("ArrowLeft");
     await expectBoard(page, move.fenAfter);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    // After the last move come the closing cards, which lead back to the summary.
+    await page.getByRole("button", { name: "End", exact: true }).click();
+    await page.getByRole("button", { name: "Finish review" }).click();
+    const closing = page.getByRole("region", { name: "Review takeaways" });
+    await expect(closing.getByRole("article", { name: "Opening" })).toContainText("Ruy Lopez");
+    await expect(closing.getByRole("article", { name: "Opening" })).toContainText("No slips from you here.");
+    await expect(closing.getByRole("article", { name: "Opening" })).toContainText(`Lesson from ${move.moveNumber}${color === "WHITE" ? "." : "…"} ${move.san}`);
+    await expect(closing.getByRole("link", { name: "Your games" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/review-closing-${color}.png`, fullPage: true });
+    await closing.getByRole("button", { name: "Game summary" }).click();
+    await expect(summary.getByRole("button", { name: "Continue review" })).toBeVisible();
 
     await page.goto("/games");
     await page.getByRole("link").filter({ hasText: player }).click();

@@ -2,12 +2,14 @@
 
 import styles from "./game-review.module.css";
 import { Chess } from "chess.js";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ChessColor } from "@/types/game";
 import type { AnalysisStatus, ReviewGame } from "@/types/saved-game";
 import { gameAccuracy, winPercent } from "@/lib/analysis/accuracy";
 import { playLine } from "@/lib/analysis/lines";
 import { isError, reviewMark, type ReviewMark } from "@/lib/analysis/marks";
+import { phaseSpans } from "@/lib/analysis/phases";
 import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
 import { boardTheme } from "@/components/chess/board-theme";
 import { ExplorationBoard } from "@/components/chess/exploration-board";
@@ -22,11 +24,14 @@ import { MoveList } from "./move-list";
 import { MARKS, MoveMark, type DisplayMark } from "./move-mark";
 import { CoachingSummaryPanel } from "./coaching-summary-panel";
 import { NoteEditor } from "./note-editor";
+import { ReviewClosing } from "./review-closing";
 import { ReviewSummary } from "./review-summary";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 
 /** An engine line stepped through on the board: the better move ("best"), or what the played move leads to ("explain"). */
 type Line = { kind: "best" | "explain"; index: number };
+/** What the panel shows: the summary a review opens on, the game move by move, or the closing cards after the last move. */
+type View = "summary" | "moves" | "closing";
 const tabs = ["coaching", "engine"] as const;
 
 function verdict(mark: ReviewMark | null, best: string | null): string {
@@ -49,6 +54,7 @@ function formatCategory(category: string): string {
 
 const icon = (path: ReactNode) => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
 const icons = {
+  back: icon(<path d="M19 12H5M11 6l-6 6 6 6" />),
   first: icon(<><path d="M18 6l-7 6 7 6" /><path d="M7 5v14" /></>),
   previous: icon(<path d="M15 6l-7 6 7 6" />),
   next: icon(<path d="M9 6l7 6-7 6" />),
@@ -60,10 +66,15 @@ const icons = {
   muted: icon(<><path d="M4 10v4h3l5 4V6l-5 4z" fill="currentColor" stroke="none" /><path d="M16 9l5 6M21 9l-5 6" /></>),
 };
 
-/** Mount a fresh review for each imported game. Selected ply owns all replay state. Notes can be written only for a saved game (`gameId`). */
-export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: { game: ReviewGame; gameId?: string; userColor: ChessColor; status: AnalysisStatus; initialPly?: number }) {
+/**
+ * Mount a fresh review for each imported game. Selected ply owns all replay state. Notes can be written only for a saved game (`gameId`).
+ * `practiceHref` leads from the closing cards to the puzzles made from this game.
+ */
+export function GameReview({ game, gameId, userColor, status, initialPly = 0, practiceHref }: { game: ReviewGame; gameId?: string; userColor: ChessColor; status: AnalysisStatus; initialPly?: number; practiceHref?: string }) {
   const { play, muted, toggleMuted } = useMoveSound();
   const [selectedPly, setSelectedPly] = useState(() => Math.max(0, Math.min(game.moves.length, Number.isInteger(initialPly) ? initialPly : 0)));
+  // A review opens on its summary; a link to a particular move goes straight to it.
+  const [view, setView] = useState<View>(selectedPly > 0 ? "moves" : "summary");
   const [line, setLine] = useState<Line | null>(null);
   const [exploration, setExploration] = useState<string | null>(null);
   // Starting FEN of a practice game against the engine. Like exploration, it leaves the recorded game.
@@ -112,6 +123,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
     for (const move of game.moves) values.push(move.analysis?.after ? winPercent(move.analysis.after) : values[values.length - 1]);
     return values;
   }, [game.moves]);
+  const phases = useMemo(() => phaseSpans(game.moves).map(span => ({ ...span, accuracy: accuracy ? gameAccuracy(game.moves.slice(span.first, span.last + 1)) : null })), [game.moves, accuracy]);
   const dots = useMemo(() => game.moves.flatMap((move, index) => { const value = marks[index]; return isError(value) ? [{ ply: move.ply, mark: value }] : []; }), [game.moves, marks]);
 
   const select = useCallback((ply: number, automatic = false) => {
@@ -127,7 +139,14 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
     setPractice(null);
     setLine(null);
     setSelectedPly(next);
+    setView("moves");
   }, [total, selectedPly, line, play, game.moves, game.metadata.result]);
+  /** Leave the moves for the summary or the closing cards. The selected move stays where it is. */
+  const show = useCallback((next: View) => {
+    setPlaying(false); setLine(null); setExploration(null); setPractice(null);
+    setView(next);
+  }, []);
+  const start = useCallback(() => { if (selectedPly === 0) select(1); else setView("moves"); }, [selectedPly, select]);
   const openLine = (kind: Line["kind"], index: number) => {
     const moves = kind === "best" ? bestLine : replyLine;
     const next = Math.max(0, Math.min(moves.length, index));
@@ -155,13 +174,18 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
       const delta = e.key === "ArrowRight" ? 1 : -1;
-      if (line) stepLine(line.index + delta); else select(selectedPly + delta);
+      // The arrows walk the whole review: from the summary into the game, and past the last move to the closing cards.
+      if (view === "summary") { if (delta > 0 && total > 0) start(); }
+      else if (view === "closing") { if (delta < 0) setView("moves"); }
+      else if (line) stepLine(line.index + delta);
+      else if (delta > 0 && selectedPly === total && total > 0) show("closing");
+      else select(selectedPly + delta);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [select, stepLine, selectedPly, away, line]);
+  }, [select, stepLine, start, show, selectedPly, total, away, line, view]);
 
-  const autoplay = playing && !away && !line && selectedPly < total;
+  const autoplay = playing && view === "moves" && !away && !line && selectedPly < total;
   useEffect(() => {
     if (!autoplay) return;
     const timer = setTimeout(() => select(selectedPly + 1, true), 1200);
@@ -275,14 +299,13 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
     ? <p className={styles.bubbleText}>{practice ? "Recorded evaluations and coaching are hidden while you play against the engine. Select a game move to leave the practice game, or return to review to restore your selected position." : "Recorded evaluations and coaching are hidden during exploration. Select a game move to leave the variation, or return to review to restore your selected position."}</p>
     : !selectedMove ? <>
       <div className={styles.bubble}>
-        <h2 className={styles.bubbleTitle}>Game review</h2>
-        <p className={styles.bubbleText}>{keyMoments.length > 0 ? `${keyMoments.length} key ${keyMoments.length === 1 ? "moment" : "moments"} in your play. Step through the game, or jump straight to them.` : analyzed.length > 0 ? "Step through the game move by move." : "Step through the moves. Analyze the game to see how each one rates."}</p>
+        <h2 className={styles.bubbleTitle}>Starting position</h2>
+        <p className={styles.bubbleText}>{analyzed.length > 0 ? "Step through the game move by move." : "Step through the moves. Analyze the game to see how each one rates."}</p>
       </div>
       <div className={styles.actions}>
-        {nextKeyMoment && <button type="button" className={button(false)} onClick={() => select(nextKeyMoment.ply)}>Review key moments</button>}
-        <button type="button" className={button(true)} disabled={total === 0} onClick={() => select(1)}>Start review →</button>
+        <button type="button" className={button(true)} aria-label="Next move" disabled={total === 0} onClick={() => select(1)}>Next →</button>
       </div>
-      {tools(false)}
+      {tools(true)}
     </> : line ? <>
       <div className={styles.bubble}>
         <div className={styles.bubbleHead}>
@@ -319,7 +342,9 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
       <div className={styles.actions}>
         {canExplain && <button type="button" className={button(Boolean(coaching) && isError(mark))} onClick={() => openLine("explain", replyLine.length ? 1 : 0)}>Explain</button>}
         {bestLine.length > 0 && <button type="button" className={button(false)} onClick={() => openLine("best", 1)}>Best</button>}
-        <button type="button" className={button(!isError(mark))} aria-label="Next move" disabled={selectedPly === total} onClick={() => select(selectedPly + 1)}>Next →</button>
+        {selectedPly === total
+          ? <button type="button" className={button(!isError(mark))} onClick={() => show("closing")}>Finish review →</button>
+          : <button type="button" className={button(!isError(mark))} aria-label="Next move" onClick={() => select(selectedPly + 1)}>Next →</button>}
       </div>
       {tools(true)}
     </>;
@@ -332,10 +357,33 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
     <PositionAnalysisPanel position={line ? { startFen: fen, moves: [] } : { startFen: game.initialFen, moves: game.moves.slice(0, selectedPly).map(move => move.uci) }} whiteBottom={whiteBottom} />
   </>;
 
-  const summary = <>
-    {gameId && <div className={styles.gameNote}><NoteEditor gameId={gameId} ply={null} subject="this game" note={gameNote} onSaved={setGameNote} /></div>}
-    {!away && <ReviewSummary game={game} marks={marks} accuracy={accuracy} userColor={userColor} />}
-    {!away && <CoachingSummaryPanel coaching={game.coaching} moves={game.moves} marks={marks} status={status} onSelectPly={select} />}
+  // One sentence on how the game went: the coach's own when there is one, otherwise what the engine results show.
+  const sentence = game.coaching?.summary ?? (analyzed.length === 0
+    ? status === "ENGINE_RUNNING" ? "The engine is analyzing this game. You can already step through the moves." : "This game has not been analyzed yet. You can still step through the moves."
+    : `${outcome ? `${outcome}. ` : ""}${keyMoments.length > 0 ? `${keyMoments.length} key ${keyMoments.length === 1 ? "moment" : "moments"} in your play. Step through the game, or jump straight to them.` : "Step through the game move by move."}`);
+  const summary = <ReviewSummary game={game} marks={marks} accuracy={accuracy} phases={phases} userColor={userColor} sentence={sentence}
+    graph={analyzed.length > 0 && <EvaluationGraph tall chances={chances} dots={dots} selectedPly={selectedPly} label={selectedMove ? `Move ${moveLabel}` : "Initial position"} onSelect={select} />}>
+    <button type="button" className={button(true)} disabled={total === 0} onClick={start}>{selectedPly > 0 ? "Continue review" : "Start review"} <span aria-hidden="true">→</span></button>
+    {(keyMoments.length > 0 || analyzed.length > 0) && <div className={styles.quietRow}>
+      {keyMoments.length > 0 && <button type="button" className={`${styles.quiet} ${styles.keyLink}`} onClick={() => select(keyMoments[0].ply)}>Review key moments ({keyMoments.length})</button>}
+      {analyzed.length > 0 && <button type="button" className={styles.quiet} onClick={() => show("closing")}>Skip to takeaways</button>}
+    </div>}
+  </ReviewSummary>;
+  const closing = <ReviewClosing game={game} marks={marks} phases={phases} userColor={userColor} onSelectPly={select}>
+    <Link href={practiceHref ?? "/games"} className={button(true)}>{practiceHref ? "Practice your key moments" : "Your games"} <span aria-hidden="true">→</span></Link>
+    <div className={styles.quietRow}>
+      <button type="button" className={`${styles.quiet} ${styles.keyLink}`} onClick={() => setView("moves")}>← Back to the moves</button>
+      <button type="button" className={styles.quiet} onClick={() => show("summary")}>Game summary</button>
+    </div>
+  </ReviewClosing>;
+
+  // What stays outside the panel: the owner's note on the game and everything the coach wrote.
+  // Very wide screens also keep whichever of the phase cards and the summary the panel is not showing.
+  const extras = <>
+    {gameId && <div><NoteEditor gameId={gameId} ply={null} subject="this game" note={gameNote} onSaved={setGameNote} /></div>}
+    {wide && !away && view !== "closing" && total > 0 && <ReviewClosing game={game} marks={marks} phases={phases} userColor={userColor} onSelectPly={select} />}
+    {wide && !away && view !== "summary" && <ReviewSummary game={game} marks={marks} accuracy={accuracy} phases={phases} userColor={userColor} sentence={sentence} />}
+    {!away && <CoachingSummaryPanel coaching={game.coaching} moves={game.moves} marks={marks} open={wide} onSelectPly={select} />}
   </>;
 
   const showEngine = !wide && tab === "engine";
@@ -343,10 +391,12 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
     <section className={styles.review} aria-labelledby="review-heading">
       {header}
       <div className={styles.stage} data-wide={wide ? "" : undefined} data-away={away ? "" : undefined}>
-        {wide && <div className={styles.aside}>{summary}</div>}
+        {wide && <div className={styles.aside}>{extras}</div>}
         {boardColumn}
-        <div className={styles.panel}>
-          {!wide && <div className={styles.tabs} role="tablist" aria-label="Review panels">
+        <div className={styles.panel}>{view === "summary" ? summary : view === "closing" ? closing : <>
+          <div className={styles.panelHead}>
+            <button type="button" className={styles.back} aria-label="Back to summary" title="Back to the summary" onClick={() => show("summary")}>{icons.back}</button>
+            {wide ? <span className={styles.panelTitle}>Move by move</span> : <div className={styles.tabs} role="tablist" aria-label="Review panels">
             {tabs.map(name => <button key={name} type="button" role="tab" id={`review-tab-${name}`} aria-selected={tab === name} aria-controls="review-tab-panel" tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)} onKeyDown={event => {
               if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
                 event.preventDefault(); event.stopPropagation();
@@ -354,7 +404,8 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
                 setTab(tabs[index]); document.getElementById(`review-tab-${tabs[index]}`)?.focus();
               }
             }}>{name[0].toUpperCase() + name.slice(1)}</button>)}
-          </div>}
+            </div>}
+          </div>
           <div id={wide ? undefined : "review-tab-panel"} role={wide ? undefined : "tabpanel"} aria-labelledby={wide ? undefined : `review-tab-${tab}`} className={styles.top}>
             {showEngine ? engine : <section className={styles.coach} aria-label="Coaching">{coach}</section>}
           </div>
@@ -372,10 +423,10 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0 }: 
             <button type="button" className={styles.minor} aria-label="Flip board" title="Flip board" onClick={() => setFlipped(value => !value)} aria-pressed={flipped}>{icons.flip}</button>
             <button type="button" className={styles.minor} aria-label="Mute sounds" title={muted ? "Sound is off" : "Sound is on"} onClick={toggleMuted} aria-pressed={muted}>{muted ? icons.muted : icons.sound}</button>
           </nav>
-        </div>
+        </>}</div>
         {wide && <section className={styles.aside} aria-label="Engine">{engine}</section>}
       </div>
-      {!wide && <div className={styles.below}>{summary}</div>}
+      {!wide && <div className={styles.below}>{extras}</div>}
     </section>
   );
 }

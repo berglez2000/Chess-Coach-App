@@ -335,7 +335,15 @@ Verification used an actual server interruption during a real Stockfish search, 
 
 ## Review engine results
 
-The review fits one screen on a desktop: the board is as tall as the window allows, and a panel beside it holds the coach, the move list, an evaluation graph and the navigation. Game details sit behind **Game info**; the game summary and coaching summary follow below (or beside the board on very wide screens).
+The review fits one screen on a desktop: the board is as tall as the window allows, and a panel beside it leads through the review in three steps.
+
+1. **Summary.** A review opens on one sentence from the coach (or, without coaching, on what the engine results show), the evaluation graph, both players' accuracy, the number of moves that earned each mark, and each player's accuracy in the opening, middlegame and endgame. **Start review** goes to the first move; **Review key moments** jumps to the player's own errors. A link to a particular move (`?ply=`) skips the summary.
+2. **Move by move.** The panel holds the coach, the move list, the graph and the navigation, as described below. The arrow in its corner returns to the summary, which then offers **Continue review**.
+3. **Closing cards.** **Finish review** on the last move shows one short card for each phase the game reached: its moves, the player's accuracy there, the slips made in it (each opens on the board) and the coach's lesson from the costliest one, followed by one strength to keep and one thing to do next time. It ends on **Practice your key moments** when the game has puzzles, otherwise on **Your games**.
+
+The left and right arrow keys walk the whole way: from the summary into the game, and past the last move to the closing cards. Phases are a rough cut by move number and remaining material (`lib/analysis/phases.ts`); a phase's accuracy is the accuracy formula applied to that phase's moves alone.
+
+Game details sit behind **Game info**. The note on the game and **Read full review** (everything the coach wrote) follow below the board. Very wide screens have room for more: the phase cards and the summary stay docked left of the board whenever the panel is not showing them, and the engine sits right of the panel.
 
 For the selected move the coach shows a mark, a one-line verdict and the evaluation after the move. **Explain** plays on from the move along the engine's saved reply, one step at a time on the board, and shows the full coaching text when the move has any. **Best** plays the engine's own line from the position before the move; **Resume** returns to the game. The same line can be started from any of its moves in the **Engine** tab. Left/right arrows step through an open line, Escape closes it, and neither changes the saved game.
 

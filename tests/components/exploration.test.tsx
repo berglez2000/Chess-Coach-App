@@ -17,7 +17,7 @@ describe("exploration interactions", () => {
     const game = parsePgn("1. e4 e5 2. Nf3 *");
     const saved = JSON.stringify(game);
     render(<GameReview game={game} userColor={userColor} status="ENGINE_COMPLETED" />);
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     fireEvent.click(screen.getByRole("button", { name: "Explore position" }));
     expect(screen.getByRole("group", { name: /Exploration position/ })).toHaveAccessibleName(new RegExp(`${userColor === "WHITE" ? "White" : "Black"} at the bottom`));
     fireEvent.click(square("e7")); fireEvent.click(square("e4"));
@@ -58,7 +58,7 @@ it("starts the better-move variation before the mistake and restores annotations
     quality: "mistake" as const, reason: "cp_loss", cpLoss: 150, bestMoveSan: "e4", pvSan: ["e4"], runId: "fixture", analyzedAt: "2026-09-30",
   } : null })) };
   render(<GameReview game={game} userColor="WHITE" status="ENGINE_COMPLETED" />);
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   const evaluation = () => screen.queryByRole("img", { name: "Stockfish evaluation: -1.50 pawns" });
   expect(evaluation()).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Best" }));

@@ -16,6 +16,7 @@ it("shows each player's captures and the material lead at the selected move", ()
   expect(captures("White")).toBeNull();
   expect(captures("Black")).toBeNull();
 
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
   fireEvent.click(screen.getByRole("button", { name: "2. White exd5" }));
   expect(captures("White")).toHaveAccessibleName("White captured 1 pawn · ahead by 1 point");
   expect(captures("White")).toHaveTextContent("+1");

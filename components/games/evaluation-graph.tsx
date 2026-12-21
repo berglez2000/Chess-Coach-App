@@ -7,13 +7,15 @@ import { MARKS, type DisplayMark } from "./move-mark";
  * The game's shape at a glance: White's winning chances after every move, with a dot on each
  * move that went wrong. Click or drag to jump; the arrow keys already step through the game.
  */
-export function EvaluationGraph({ chances, dots, selectedPly, label, onSelect }: {
+export function EvaluationGraph({ chances, dots, selectedPly, label, tall = false, onSelect }: {
   /** White's winning chances in percent for every position, from the start (index 0) to the end. */
   chances: number[];
   dots: { ply: number; mark: DisplayMark }[];
   selectedPly: number;
   /** The selected move in words, for assistive technology. */
   label: string;
+  /** The summary gives the graph more room than the strip under the move list. */
+  tall?: boolean;
   onSelect: (ply: number) => void;
 }) {
   const last = chances.length - 1;
@@ -27,7 +29,7 @@ export function EvaluationGraph({ chances, dots, selectedPly, label, onSelect }:
     if (box.width > 0) onSelect(Math.round(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * last));
   };
   return <div role="slider" tabIndex={0} aria-label="Game timeline" aria-valuemin={0} aria-valuemax={last} aria-valuenow={selectedPly} aria-valuetext={label}
-    className="relative h-14 shrink-0 cursor-pointer touch-none overflow-hidden rounded-md bg-[#26262a]"
+    className={`relative ${tall ? "h-20" : "h-14"} shrink-0 cursor-pointer touch-none overflow-hidden rounded-md bg-[#26262a]`}
     onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); jump(event); }}
     onPointerMove={event => { if (event.buttons === 1) jump(event); }}>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">

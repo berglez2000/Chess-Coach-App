@@ -1,6 +1,7 @@
 import type { ChessColor, ParsedGame } from "@/types/game";
 import type { NormalizedEvaluation, WhiteScore } from "@/types/analysis";
 import type { SelectedMoment } from "@/lib/coaching/select-moments";
+import { gamePhase } from "@/lib/analysis/phases";
 import { describePositionFeatures, extractPositionFeatures } from "@/lib/coaching/position-features";
 import { COACHING_PERSONAS, DEFAULT_PERSONA, type CoachingPersona } from "@/lib/coaching/personas";
 import { COACHING_CATEGORIES, COACHING_CLASSIFICATIONS, type RawCoachingResponse } from "@/lib/coaching/contract";
@@ -81,16 +82,6 @@ const MOMENT_KIND_LABELS: Record<SelectedMoment["kind"], string> = {
   positive: "a strong move by the user",
   opponent_context: "an opponent error the user could have punished",
 };
-
-/** Rough phase from move number and non-pawn material on the board. */
-function gamePhase(ply: number, fen: string): "opening" | "middlegame" | "endgame" {
-  const board = fen.split(" ")[0];
-  const values: Record<string, number> = { q: 9, r: 5, b: 3, n: 3 };
-  let material = 0;
-  for (const ch of board.toLowerCase()) material += values[ch] ?? 0;
-  if (material <= 26) return "endgame";
-  return ply <= 24 ? "opening" : "middlegame";
-}
 
 function moveNumberLabel(ply: number, mover: ChessColor): string {
   const n = Math.ceil(ply / 2);

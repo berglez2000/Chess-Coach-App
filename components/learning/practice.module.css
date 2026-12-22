@@ -1,45 +1,109 @@
-/* The page fills the window; the solver centres the board and its panels. */
+/* The page fills the window; the solver centres the board and its coach panel. */
 .page { min-width: 0; }
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border-light); padding: 16px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 12px; color: var(--fg-3); }
 .breadcrumb { display: flex; flex-wrap: wrap; gap: 8px; }
 .counter { white-space: nowrap; font-family: var(--font-mono); }
-.solver { display: grid; grid-template-columns: minmax(0, max(720px, min(1280px, calc(100dvh - 290px)))) minmax(0,420px); justify-content: center; gap: 32px; padding: 32px; align-items: start; }
-.boardPanel { min-width: 0; }
-.strip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-light); border-radius: 10px; font-size: 13px; margin-bottom: 16px; }
-.strip strong { flex: 1; }
-.strip small { font-size: 11px; color: var(--fg-3); }
-.colorDot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--border); }
-.controls { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin: 16px 0; font-size: 11px; color: var(--fg-3); }
-.controls button { border: 1px solid var(--border-light); background: var(--surface); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
-.right { display: flex; flex-direction: column; gap: 16px; }
-.card { border: 1px solid var(--border-light); background: var(--surface); border-radius: 16px; padding: 20px 24px;  }
-.eyebrow, .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--fg-3); margin-bottom: 8px; }
-.card h1 { font-size: 18px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; margin-bottom: 16px; }
-.objective { padding: 12px 14px; border-radius: 10px; background: var(--green-subtle); font-size: 13px; font-weight: 600; margin-bottom: 16px; }
+
+/* Board as large as the window height allows; the panel stretches to the board's height so its actions sit at the bottom. */
+.solver { --board-fit: clamp(480px, calc(100dvh - 120px), 1280px); display: grid; grid-template-columns: minmax(0, var(--board-fit)) minmax(340px, 440px); justify-content: center; align-items: stretch; gap: 28px; padding: 28px 32px; }
+.boardPanel { min-width: 0; align-self: start; }
+.mobileTask { display: none; }
+
+.panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; border: 1px solid var(--border-light); border-radius: 16px; background: var(--surface); }
+.panelHead h1 { font-size: 18px; font-weight: 700; letter-spacing: -.02em; line-height: 1.35; }
+.eyebrow, .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--fg-3); margin-bottom: 6px; }
+.objective { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--green-subtle); color: var(--green); font-size: 12px; font-weight: 650; }
+
+/* Coach: the side's king and a speech bubble that changes with each attempt. */
+.coach { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: start; }
+.avatar { width: 44px; height: 44px; padding: 4px; border-radius: 12px; background: #c3a36e; object-fit: contain; }
+.bubble { position: relative; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); transition: background .2s, border-color .2s; }
+.bubble::before { content: ""; position: absolute; left: -7px; top: 15px; width: 12px; height: 12px; background: inherit; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); border-color: inherit; transform: rotate(45deg); clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.bubbleTitle { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.bubbleText { margin-top: 6px; font-size: 14px; line-height: 1.5; }
+.bubbleNote { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--fg-2); }
+.badge { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 800; color: var(--bg); background: var(--fg-3); }
+.wrong { border-color: var(--status-error); background: var(--status-error-bg); }
+.wrong .badge { background: var(--status-error); }
+.right .badge, .solved .badge { background: var(--quality-good); }
+.right { border-color: var(--quality-good); }
+.solved { border-color: var(--quality-good); background: var(--status-success-bg); animation: pop .35s ease-out; }
+.revealed .badge { background: var(--status-info); }
+.hinted { border-color: var(--status-info); background: var(--status-info-bg); }
+.hinted .badge { background: transparent; font-size: 15px; }
+@keyframes pop { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .solved { animation: none; } }
+.sideChip { width: 14px; height: 14px; flex-shrink: 0; border-radius: 4px; background: #f4efe6; border: 1px solid var(--border); }
+.blackChip { background: #1b1b1b; border-color: var(--fg-3); }
+.answer { display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 1.55; }
+.answer .label { margin: 0; }
+.line { font-weight: 700; font-size: 15px; }
+.played { font-size: 13px; color: var(--fg-2); }
+
+/* Chapter progress: a bar plus one dot per exercise, like a puzzle streak. */
+.progress { display: grid; gap: 8px; }
+.progressHead { display: flex; justify-content: space-between; font-size: 12px; color: var(--fg-3); }
+.progressHead strong { color: var(--fg); font-family: var(--font-mono); }
+.bar { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: inherit; background: var(--quality-good); transition: width .4s; }
+.dots { display: flex; flex-wrap: wrap; gap: 4px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; background: var(--surface-3); }
+.dot:hover { outline: 1px solid var(--fg-3); }
+.dot[aria-current="page"] { outline: 2px solid var(--fg); outline-offset: 1px; }
+.clean { background: var(--quality-good); }
+.assisted { background: var(--status-warn); }
+.started { background: color-mix(in oklch, var(--status-warn) 40%, var(--surface-3)); }
+
+.spacer { flex: 1; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--fg-3); }
+.completion { color: var(--fg); font-weight: 600; }
+.actions { display: flex; gap: 8px; }
+.actions button, .next { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 10px; background: var(--surface-3); font-size: 14px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.actions button:hover:not(:disabled) { background: var(--border); }
+.actions button:disabled { opacity: .4; cursor: not-allowed; }
+.actions .iconButton { flex: 0 0 52px; font-size: 20px; }
+.next { flex: 1; background: var(--green); color: var(--on-green); font-size: 16px; }
+.next:hover { background: var(--green-hover); }
+.footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; color: var(--fg-3); }
+.footer a:hover, .footer button:hover { color: var(--fg); text-decoration: underline; }
+.footerTools { display: flex; gap: 12px; margin-left: auto; }
+.footerTools button { cursor: pointer; }
+.entry { padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 10px; font-size: 12px; }
+.entry summary { cursor: pointer; color: var(--fg-3); }
+
+/* Puzzles outside the learning library. */
+.card { border: 1px solid var(--border-light); background: var(--surface); border-radius: 16px; padding: 20px 24px; }
 .card p { font-size: 13px; line-height: 1.6; }
-.field { margin: 16px 0; }
-.feedback { background: var(--surface-2); padding: 12px 16px; border-radius: 10px; }
 .hint { background: var(--status-info-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
 .solution { background: var(--status-success-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
-.actions { display: flex; flex-direction: column; gap: 8px; }
-.actions button { width: 100%; cursor: pointer; }
-.notes { color: var(--fg-3); font-size: 11px !important; }
-.navigation { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--fg-3); }
-.navigation a:hover { text-decoration: underline; }
-.entry { margin-top: 16px; padding: 12px; border: 1px solid var(--border-light); border-radius: 10px; font-size: 12px; }
-.entry summary { cursor: pointer; color: var(--fg-3); }
-/* Tablet and below: one column, board first at full width; capped so the whole board stays on screen. */
-@media(max-width:1199px) { .solver { grid-template-columns: 1fr; gap: 24px; padding: 24px; } .boardPanel { width: 100%; max-width: max(320px, calc(100dvh - 230px)); margin: auto; } .right { width: 100%; max-width: 720px; margin: auto; } }
+
+/* Tablet and below: one column, board first, capped so the whole board stays on screen. */
+@media(max-width:1199px) {
+  .solver { grid-template-columns: 1fr; gap: 16px; padding: 20px; }
+  .boardPanel, .panel { width: 100%; max-width: max(320px, calc(100dvh - 200px)); margin: 0 auto; }
+  .mobileTask { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; font-weight: 650; }
+  .spacer { display: none; }
+}
 /* Tablet landscape: board beside a narrower panel, since height limits the board there. */
-@media(min-width:1000px) and (max-width:1199px) and (orientation:landscape) { .solver { grid-template-columns: minmax(0,1fr) 340px; } .right { max-width: none; } }
-/* Very wide screens: the board grows to the window height with the exercise on its left and extras on its right. `.flanked` gives puzzles outside the learning library the same layout. */
+@media(min-width:1000px) and (max-width:1199px) and (orientation:landscape) {
+  .solver { grid-template-columns: minmax(0, 1fr) 340px; }
+  .boardPanel, .panel { max-width: none; }
+  .mobileTask { display: none; }
+  .spacer { display: block; }
+}
+/* Very wide screens: a wider panel. `.flanked` puts the extras of puzzles outside the learning library on the board's left and right. */
 @media(min-width:2000px) {
-  .solver, .flanked { --board-fit: clamp(560px, min(calc(100dvh - 336px), calc(100vw - 1150px)), 1280px); grid-template-columns: minmax(0,1fr) var(--board-fit) minmax(0,1fr); grid-template-rows: repeat(4, auto) 1fr; justify-content: normal; align-items: start; }
-  .solver { padding: 32px var(--page-gutter); }
-  .solver > :first-child, .flanked > :first-child { grid-column: 2; grid-row: 1 / -1; }
-  .right, .flankedPanels { display: contents; }
-  .right > *, .flankedPanels > * { grid-column: 3; }
-  .right > :first-child, .flankedPanels > :first-child { grid-column: 1; grid-row: 1 / -1; }
+  .solver { grid-template-columns: minmax(0, var(--board-fit)) minmax(420px, 640px); gap: 40px; padding: 32px var(--page-gutter); }
+  .panel { padding: 28px; gap: 20px; }
+  .panelHead h1 { font-size: 22px; }
+  .bubbleTitle { font-size: 17px; }
+  .bubbleText { font-size: 15.5px; }
+  .dot { width: 12px; height: 12px; }
+  .flanked { --board-fit: clamp(560px, min(calc(100dvh - 336px), calc(100vw - 1150px)), 1280px); grid-template-columns: minmax(0,1fr) var(--board-fit) minmax(0,1fr); grid-template-rows: repeat(4, auto) 1fr; justify-content: normal; align-items: start; }
+  .flanked > :first-child { grid-column: 2; grid-row: 1 / -1; }
+  .flankedPanels { display: contents; }
+  .flankedPanels > * { grid-column: 3; }
+  .flankedPanels > :first-child { grid-column: 1; grid-row: 1 / -1; }
   .flankedPanels > * { margin: 0; padding: 20px 24px; border: 1px solid var(--border-light); border-radius: 16px; background: var(--surface); }
 }
-@media(max-width:767px) { .solver { padding: 20px; } .topbar { padding: 16px 20px; flex-wrap: wrap; } .boardPanel { max-width: 560px; } }
+@media(max-width:767px) { .solver { padding: 16px; } .topbar { padding: 12px 16px; flex-wrap: wrap; } .actions button, .next { min-height: 48px; } }

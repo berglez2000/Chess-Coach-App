@@ -1,7 +1,7 @@
 import type { ReviewMark } from "@/lib/analysis/marks";
 
-/** A review mark, or the coach's own pick of a move worth remembering. */
-export type DisplayMark = ReviewMark | "highlight";
+/** A review mark, the coach's own pick of a move worth remembering, or a puzzle verdict. */
+export type DisplayMark = ReviewMark | "highlight" | "correct" | "incorrect";
 
 export const MARKS: Record<DisplayMark, { symbol: string; label: string; phrase: string; color: string }> = {
   best: { symbol: "★", label: "Best", phrase: "is best", color: "var(--quality-good)" },
@@ -11,6 +11,8 @@ export const MARKS: Record<DisplayMark, { symbol: string; label: string; phrase:
   mistake: { symbol: "?", label: "Mistake", phrase: "is a mistake", color: "var(--quality-mistake)" },
   blunder: { symbol: "??", label: "Blunder", phrase: "is a blunder", color: "var(--quality-blunder)" },
   highlight: { symbol: "!", label: "Positive highlight", phrase: "is a highlight", color: "var(--status-info)" },
+  correct: { symbol: "✓", label: "Correct", phrase: "is correct", color: "var(--quality-good)" },
+  incorrect: { symbol: "✗", label: "Incorrect", phrase: "is incorrect", color: "var(--status-error)" },
 };
 
 const sizes = {

@@ -18,8 +18,8 @@ function legalTargets(fen: string, square: string | null | undefined) {
 
 const noArrows: Arrow[] = [];
 
-/** `mark` badges the last move and tints its squares; `arrows` are drawn besides the viewer's own. */
-export function ReplayBoard({ fen, userColor, flipped = false, lastMove, mark, arrows = noArrows, onMove, onSquareClick, selectedSquare, positionLabel }: { fen: string; userColor: ChessColor; flipped?: boolean; lastMove?: string; mark?: DisplayMark | null; arrows?: Arrow[]; onMove?: (from: string, to: string) => boolean; onSquareClick?: (square: string) => void; selectedSquare?: string | null; positionLabel?: string }) {
+/** `mark` badges the last move and tints its squares; `arrows` are drawn besides the viewer's own; `hintSquare` lights up a puzzle hint. */
+export function ReplayBoard({ fen, userColor, flipped = false, lastMove, mark, arrows = noArrows, onMove, onSquareClick, selectedSquare, hintSquare: puzzleHint, positionLabel }: { fen: string; userColor: ChessColor; flipped?: boolean; lastMove?: string; mark?: DisplayMark | null; arrows?: Arrow[]; onMove?: (from: string, to: string) => boolean; onSquareClick?: (square: string) => void; selectedSquare?: string | null; hintSquare?: string | null; positionLabel?: string }) {
   const defaultWhiteBottom = userColor === "WHITE";
   const whiteBottom = flipped ? !defaultWhiteBottom : defaultWhiteBottom;
   const destination = lastMove?.slice(2, 4);
@@ -33,6 +33,7 @@ export function ReplayBoard({ fen, userColor, flipped = false, lastMove, mark, a
       [lastMove.slice(0, 2)]: { backgroundColor: mark ? boardTheme.markTint[mark] : boardTheme.lastMoveFrom },
       [lastMove.slice(2, 4)]: { backgroundColor: mark ? boardTheme.markTint[mark] : boardTheme.lastMoveTo },
     } : {}),
+    ...(puzzleHint ? { [puzzleHint]: { backgroundColor: boardTheme.hintSquare } } : {}),
     ...(hintSquare ? { [hintSquare]: { backgroundColor: "rgba(234, 179, 8, 0.5)" } } : {}),
   };
   for (const target of targets) squareStyles[target.square] = {

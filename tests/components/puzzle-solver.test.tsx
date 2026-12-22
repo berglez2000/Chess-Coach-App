@@ -237,3 +237,25 @@ it("places the missing piece by board click and keyboard without moving an exist
   expect(screen.getByText(/^Solution:/)).toHaveTextContent("Ng6#");
   expect(fetcher.mock.calls.map(call => JSON.parse(call[1].body as string).move)).toEqual(["n@h8", "n@e4", "n@g6"]);
 });
+
+it("marks a wrong learning move with a cross, then a solve with a tick and the next exercise", async () => {
+  mockedServer();
+  const exercises = [
+    { id: "puzzle", number: "1", title: "First", status: "todo" as const, url: "/learning/exercises/puzzle", current: true },
+    { id: "second", number: "2", title: "Second", status: "todo" as const, url: "/learning/exercises/second", current: false },
+  ];
+  render(<PuzzleSolver initialPuzzle={{ ...initial, learning: { revisionId: "revision", objective: "Mate in 1", prompt: "White to move and win.", hint: null, publishedSolution: null, explanation: null } }} nextId={null}
+    learningNavigation={{ chapterUrl: "/learning/chapters/c", previousUrl: null, nextUrl: "/learning/exercises/second", title: "First", chapterTitle: "Chapter", number: "1", exercises }} />);
+  expect(screen.getByRole("status", { name: "Puzzle feedback" })).toHaveTextContent("White to move and win.");
+  expect(screen.queryByRole("link", { name: "Next exercise →" })).not.toBeInTheDocument();
+  const board = screen.getByRole("group", { name: "Puzzle position, White at the bottom" });
+  fireEvent.click(board.querySelector('[data-square="g1"]')!);
+  fireEvent.click(board.querySelector('[data-square="f3"]')!);
+  await waitFor(() => expect(screen.getByText("Incorrect")).toBeInTheDocument());
+  expect(screen.getByRole("group", { name: /move quality incorrect on f3/ })).toBeInTheDocument();
+  enter("e2e4");
+  await waitFor(() => expect(screen.getByText("Solved!")).toBeInTheDocument());
+  expect(screen.getByRole("img", { name: /move quality correct on e4/ })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Next exercise →" })).toHaveAttribute("href", "/learning/exercises/second");
+  expect(screen.getByText("1 / 2")).toBeInTheDocument();
+});

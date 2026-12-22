@@ -15,7 +15,10 @@ export const boardTheme = {
     best: "rgba(129, 182, 76, 0.6)", excellent: "rgba(129, 182, 76, 0.6)", good: "rgba(129, 182, 76, 0.45)",
     inaccuracy: "rgba(247, 198, 49, 0.62)", mistake: "rgba(255, 152, 67, 0.62)", blunder: "rgba(240, 72, 52, 0.6)",
     highlight: "rgba(108, 160, 210, 0.62)",
+    correct: "rgba(129, 182, 76, 0.6)", incorrect: "rgba(240, 72, 52, 0.6)",
   },
+  /* A puzzle hint lights up the piece to move. */
+  hintSquare: "rgba(56, 189, 248, 0.55)",
   /* Review arrows: the better move, and the reply that punishes the played one. */
   arrowBest: "#7cb342",
   arrowThreat: "#e5533d",

@@ -22,6 +22,10 @@ export const boardTheme = {
   /* Review arrows: the better move, and the reply that punishes the played one. */
   arrowBest: "#7cb342",
   arrowThreat: "#e5533d",
+  /* Live engine candidates: the first choice is the strong green above, the other two are fainter. */
+  arrowCandidate: "rgba(124, 179, 66, 0.5)",
+  /* One line's own next moves, fading as they get further away. */
+  arrowPlan: ["#7cb342", "rgba(124, 179, 66, 0.75)", "rgba(124, 179, 66, 0.55)", "rgba(124, 179, 66, 0.4)"],
 };
 
 export const customPieces = Object.fromEntries(

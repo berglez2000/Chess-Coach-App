@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, act, within } from "@testing-library/react";
 import { Chess, DEFAULT_POSITION } from "chess.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
+import { PositionAnalysisPanel, type CandidateBoard } from "@/components/analysis/position-panel";
 import { AnalysisWorkspace } from "@/components/analysis/workspace";
 import { GameReview } from "@/components/games/game-review";
 import { OpeningEditor } from "@/components/openings/editor";
@@ -89,5 +89,83 @@ it("handles fragmented UTF-8 and many valid updates coalesced into one network c
   vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({ start(output) { output.enqueue(bytes.slice(0, split)); output.enqueue(bytes.slice(split)); output.close(); } }))));
   render(<PositionAnalysisPanel position={{ ...initial, moves: ["e2e4"] }} />); fireEvent.click(screen.getByRole("button", { name: "Analyze position" }));
   await waitFor(() => expect(screen.getByLabelText("Analysis status")).toHaveTextContent("Search complete"));
-  expect(screen.getByText("1… e5")).toBeVisible(); expect(screen.getByText("-0.32")).toBeVisible(); expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("group", { name: "Line 1" })).toHaveTextContent("1… e5"); expect(screen.getByText("-0.32")).toBeVisible(); expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+// Three candidates with real continuations: the third reaches the second's position by another move order.
+function candidates(fen: string, lines: [number, string][]) {
+  return positionResult(fen, { perspective: new Chess(fen).turn() === "w" ? "WHITE" : "BLACK", bestMove: lines[0][1].split(" ")[0], evaluation: null,
+    variations: lines.map(([value, pv]) => ({ depth: 18, score: { kind: "cp" as const, value, bound: "exact" as const }, pv: pv.split(" ") })) });
+}
+const opening = candidates(DEFAULT_POSITION, [
+  [30, "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5"],
+  [25, "g1f3 d7d5 d2d4 g8f6 c2c4 e7e6"],
+  [-40, "d2d4 d7d5 g1f3 g8f6 c2c4 e7e6"],
+]);
+const complete = (value: unknown) => new Response(JSON.stringify({ type: "complete", result: value }) + "\n");
+function boardHost(line: CandidateBoard["line"] = null): CandidateBoard {
+  return { line, onOpen: vi.fn(), onStep: vi.fn(), onPlaying: vi.fn(), onClose: vi.fn(), onResult: vi.fn(), onFocus: vi.fn() };
+}
+it("hands a host's board the candidates: clickable lines in plain notation, the gap to the first choice and shared plans", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => complete(opening)));
+  const host = boardHost();
+  const { rerender } = render(<PositionAnalysisPanel position={initial} board={host} />); fireEvent.click(screen.getByRole("button", { name: "Analyze position" }));
+  await waitFor(() => expect(screen.getByLabelText("Analysis status")).toHaveTextContent("Search complete"));
+  expect(screen.getByText(/Best moves for White/)).toBeVisible();
+  // The host's board carries the evaluation bar and the arrows.
+  expect(screen.queryByRole("img", { name: /Stockfish evaluation/ })).toBeNull();
+  expect(host.onResult).toHaveBeenLastCalledWith(opening);
+  const first = screen.getByRole("group", { name: "Line 1" });
+  expect(first).toHaveTextContent("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 +2 more");
+  fireEvent.click(within(first).getByRole("button", { name: "+2 more" })); expect(first).toHaveTextContent("6. Re1 b5 less");
+  expect(screen.getByText("−0.05 · practically equal")).toBeVisible(); expect(screen.getByText("−0.70")).toBeVisible();
+  expect(screen.getByText("Reaches the same position as line 2")).toBeVisible();
+  fireEvent.click(within(first).getByRole("button", { name: "Nf3" })); expect(host.onOpen).toHaveBeenLastCalledWith(opening.candidates[0], DEFAULT_POSITION, 3, false);
+  fireEvent.click(screen.getByRole("button", { name: "Play line 2 on the board" })); expect(host.onOpen).toHaveBeenLastCalledWith(opening.candidates[1], DEFAULT_POSITION, 1, true);
+  // Pointing at a line asks for its plan; picking it keeps the plan when the pointer leaves.
+  const third = screen.getByRole("group", { name: "Line 3" }).parentElement!;
+  fireEvent.mouseMove(third, { clientX: 40, clientY: 300 }); expect(host.onFocus).toHaveBeenLastCalledWith(3);
+  // A line that merely slides under a resting pointer is not pointed at.
+  fireEvent.mouseLeave(third); fireEvent.mouseMove(third, { clientX: 40, clientY: 300 }); expect(host.onFocus).toHaveBeenLastCalledWith(null);
+  fireEvent.mouseMove(third, { clientX: 41, clientY: 300 }); expect(host.onFocus).toHaveBeenLastCalledWith(3);
+  fireEvent.mouseLeave(third); expect(host.onFocus).toHaveBeenLastCalledWith(null);
+  fireEvent.click(screen.getByRole("button", { name: "2. Nf3" })); expect(host.onFocus).toHaveBeenLastCalledWith(2);
+  // The line on the board is marked in its candidate, with its own controls.
+  const stepping = boardHost({ rank: 1, index: 3, playing: false });
+  rerender(<PositionAnalysisPanel position={initial} board={stepping} />);
+  expect(within(screen.getByRole("group", { name: "Line 1" })).getByRole("button", { name: "Nf3" })).toHaveAttribute("aria-current", "step");
+  fireEvent.click(screen.getByRole("button", { name: "Next move of the line" })); expect(stepping.onStep).toHaveBeenCalledWith(4);
+  fireEvent.click(screen.getByRole("button", { name: "Previous move of the line" })); expect(stepping.onStep).toHaveBeenCalledWith(2);
+  fireEvent.click(screen.getByRole("button", { name: "Back to the game" })); expect(stepping.onClose).toHaveBeenCalled();
+});
+it("shows live candidates on the review board and steps a candidate's line without searching again", async () => {
+  const board = new Chess(); board.move("e4");
+  const replies = candidates(board.fen(), [[30, "e7e5 g1f3 b8c6 f1b5"], [15, "c7c5 g1f3 d7d6"]]);
+  const fetcher = vi.fn(async () => complete(replies)); vi.stubGlobal("fetch", fetcher);
+  render(<GameReview game={parsePgn("1. e4 e5 2. Nf3 Nc6 *")} userColor="WHITE" status="ENGINE_COMPLETED" />);
+  fireEvent.click(screen.getByRole("button", { name: "Start review" })); fireEvent.click(screen.getByRole("tab", { name: "Engine" }));
+  fireEvent.click(screen.getByRole("button", { name: "Analyze position" }));
+  await waitFor(() => expect(screen.getByLabelText("Analysis status")).toHaveTextContent("Search complete"));
+  expect(screen.getByText(/Best moves for Black/)).toBeVisible();
+  // Both first moves are on the board, the first choice in the strong colour and drawn last, and the bar follows the live score.
+  const arrows = () => [...document.querySelectorAll("path[marker-end]")].map(path => path.getAttribute("stroke"));
+  await waitFor(() => expect(arrows()).toEqual(["rgba(124, 179, 66, 0.5)", "#7cb342"]));
+  expect(screen.getByRole("img", { name: /Stockfish evaluation/ })).toHaveAccessibleName("Stockfish evaluation: -0.30 pawns");
+  // Pointing at a line swaps them for that line's own next moves: Black's e5 and Nc6.
+  fireEvent.mouseMove(screen.getByRole("group", { name: "Line 1" }).parentElement!, { clientX: 40, clientY: 300 }); expect(arrows()).toHaveLength(2); expect(arrows()).not.toContain("rgba(124, 179, 66, 0.5)");
+  fireEvent.mouseLeave(screen.getByRole("group", { name: "Line 1" }).parentElement!);
+  fireEvent.click(within(screen.getByRole("group", { name: "Line 1" })).getByRole("button", { name: "Nf3" }));
+  expect(screen.getByText(/Engine line 1, step 2 of 4/)).toBeInTheDocument();
+  expect(screen.getByRole("navigation", { name: "Engine line 1" })).toHaveTextContent("1…e52.Nf3Nc63.Bb5");
+  fireEvent.keyDown(document, { key: "ArrowRight" }); expect(screen.getByText(/Engine line 1, step 3 of 4/)).toBeInTheDocument();
+  expect(within(screen.getByRole("group", { name: "Line 1" })).getByRole("button", { name: "Nc6" })).toHaveAttribute("aria-current", "step");
+  // The search stays on the position the line came from: past the request delay, nothing new was asked for.
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+  expect(fetcher).toHaveBeenCalledTimes(1); expect(screen.getByText("-0.15")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Back to the game" }));
+  expect(screen.queryByText(/Engine line/)).toBeNull(); expect(screen.getByText(/Half-move 1 of 4/)).toBeInTheDocument();
+  // A line can also play itself, a move a second.
+  fireEvent.click(screen.getByRole("button", { name: "Play line 2 on the board" })); expect(screen.getByText(/Engine line 2, step 1 of 3/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(/Engine line 2, step 3 of 3/)).toBeInTheDocument(), { timeout: 4000 });
+  fireEvent.keyDown(document, { key: "Escape" }); expect(screen.queryByText(/Engine line/)).toBeNull();
 });

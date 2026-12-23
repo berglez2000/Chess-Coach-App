@@ -14,6 +14,8 @@ export interface MoveListLine {
   steps: LineStep[];
   /** Steps played so far; 0 is the position the line starts from. */
   index: number;
+  /** Where the line's numbering starts when it does not begin with the selected move itself. */
+  start?: { number: number; white: boolean };
   onStep: (index: number) => void;
 }
 
@@ -58,6 +60,22 @@ export function MoveList({ moves, marks = [], notes = {}, selectedPly, onSelect,
     rows.set(move.moveNumber, row);
   }
   const selected = moves.find(move => move.ply === selectedPly);
+  const start = line?.start ?? (selected ? { number: selected.moveNumber, white: selected.color === "WHITE" } : { number: moves[0]?.moveNumber ?? 1, white: moves[0]?.color !== "BLACK" });
+  const lineRow = line && <tr ref={lineRef}>
+    <td colSpan={3} className="border-l-2 border-[var(--green)] bg-[var(--surface-2)] py-1.5 pl-3 pr-2">
+      <nav aria-label={line.title} className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px]">
+        {line.steps.map((step, index) => {
+          const white = start.white === (index % 2 === 0);
+          const moveNumber = start.number + Math.floor((index + (start.white ? 0 : 1)) / 2);
+          return <Fragment key={index}>
+            {(white || index === 0) && <span className="text-xs tabular-nums text-[var(--fg-3)]">{moveNumber}{white ? "." : "…"}</span>}
+            <button type="button" onClick={() => line.onStep(index + 1)} aria-current={line.index === index + 1 ? "step" : undefined}
+              className={`rounded px-1.5 py-0.5 font-semibold ${line.index === index + 1 ? "bg-[var(--green)] text-[var(--on-green)]" : "hover:bg-[var(--surface-3)]"}`}>{step.san}</button>
+          </Fragment>;
+        })}
+      </nav>
+    </td>
+  </tr>;
   return (
     <div ref={listRef} className={`overflow-y-auto ${className}`}>
       <table className="w-full table-fixed text-left text-sm">
@@ -66,6 +84,8 @@ export function MoveList({ moves, marks = [], notes = {}, selectedPly, onSelect,
           <tr><th scope="col">Move</th><th scope="col">White</th><th scope="col">Black</th></tr>
         </thead>
         <tbody>
+          {/* A line from the starting position has no game move to sit under. */}
+          {!selected && lineRow}
           {[...rows].map(([number, row]) => (
             <Fragment key={number}>
               <tr className="odd:bg-[var(--surface-2)]/40">
@@ -89,21 +109,7 @@ export function MoveList({ moves, marks = [], notes = {}, selectedPly, onSelect,
                   </td>;
                 })}
               </tr>
-              {line && selected?.moveNumber === number && <tr ref={lineRef}>
-                <td colSpan={3} className="border-l-2 border-[var(--green)] bg-[var(--surface-2)] py-1.5 pl-3 pr-2">
-                  <nav aria-label={line.title} className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px]">
-                    {line.steps.map((step, index) => {
-                      const white = (selected.color === "WHITE") === (index % 2 === 0);
-                      const moveNumber = selected.moveNumber + Math.floor((index + (selected.color === "BLACK" ? 1 : 0)) / 2);
-                      return <Fragment key={index}>
-                        {(white || index === 0) && <span className="text-xs tabular-nums text-[var(--fg-3)]">{moveNumber}{white ? "." : "…"}</span>}
-                        <button type="button" onClick={() => line.onStep(index + 1)} aria-current={line.index === index + 1 ? "step" : undefined}
-                          className={`rounded px-1.5 py-0.5 font-semibold ${line.index === index + 1 ? "bg-[var(--green)] text-[var(--on-green)]" : "hover:bg-[var(--surface-3)]"}`}>{step.san}</button>
-                      </Fragment>;
-                    })}
-                  </nav>
-                </td>
-              </tr>}
+              {selected?.moveNumber === number && lineRow}
             </Fragment>
           ))}
         </tbody>

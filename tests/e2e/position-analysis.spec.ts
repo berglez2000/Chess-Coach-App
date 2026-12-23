@@ -35,6 +35,11 @@ for (const width of [1200, 390]) test(`position analysis, opening authoring and 
   const imported = await page.request.post("/api/games", { headers: { origin }, data: { userColor: "BLACK", pgn: '[White "Analysis White"]\n[Black "Analysis Black"]\n\n1. e4 e5 2. Nf3 *' } }); expect(imported.status()).toBe(201); const gameId = (await imported.json()).gameId; expect(gameId).toEqual(expect.any(String));
   await page.goto(`/games/${gameId}`); await page.getByRole("button", { name: "Start review" }).click(); await page.getByRole("button", { name: "Start", exact: true }).click(); await expect(page.getByRole("tab", { name: "Engine", exact: true })).toBeVisible(); await page.getByRole("tab", { name: "Engine", exact: true }).click();
   await page.getByRole("button", { name: "Analyze position" }).click(); await expect(page.getByRole("status", { name: "Analysis status" })).toContainText("Search complete");
+  // A candidate's move is played on the review board as a line of its own, and the search stays where it was.
+  const searches = requests; await expect(page.locator("path[marker-end]")).toHaveCount(3);
+  await page.getByRole("group", { name: "Line 1" }).getByRole("button").first().click(); await expect(page.getByText("Initial position · Half-move 0 of 3 · Engine line 1, step 1 of 1")).toBeAttached();
+  await expect(page.getByRole("navigation", { name: "Engine line 1" }).getByRole("button")).toHaveAttribute("aria-current", "step");
+  await page.getByRole("button", { name: "Back to the game" }).click(); await expect(page.getByText("Initial position · Half-move 0 of 3")).toBeAttached(); expect(requests).toBe(searches);
   await page.getByRole("button", { name: "Explore position" }).click(); await page.getByLabel("Move coordinates").fill("d2d4"); await page.getByRole("button", { name: "Play move", exact: true }).click();
   await page.getByRole("button", { name: "Analyze position" }).click(); await expect(page.getByRole("status", { name: "Analysis status" })).toContainText("Search complete");
   await page.getByRole("button", { name: "Return to review" }).click(); await expect(page.getByText("Initial position · Half-move 0 of 3")).toBeVisible();

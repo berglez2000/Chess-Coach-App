@@ -36,13 +36,27 @@ export function createUciEngine(config: EngineConfig, profile: UciProfile, start
         let buffer = "";
         let evaluation: EngineInfo | null = null;
         const variations = new Map<number, Map<number, EngineInfo>>();
+        // The last fully searched line of each root move.
+        const exact = new Map<string, EngineInfo>();
+        const multi = (settings.multiPv ?? 1) > 1;
         const lineCount = Math.min(settings.multiPv ?? 1, board.moves().length);
-        const snapshot = (complete = false, bestRoot?: string | null): EngineResult => {
+        // Scores are the mover's: a mate for the mover beats any pawn count, a mate against is below them all.
+        const worth = ({ score }: EngineInfo) => score.kind === "cp" ? score.value : (score.value > 0 ? 1e6 : -1e6) - score.value;
+        const snapshot = (bestRoot?: string | null): EngineResult => {
           const groups = [...variations.entries()].sort((a, b) => b[0] - a[0]);
-          const group = groups.find(([, ranks]) => ranks.has(1) && (!bestRoot || ranks.get(1)?.pv[0] === bestRoot) && new Set([...ranks.values()].map(info => info.pv[0])).size === ranks.size && (!complete || ranks.size === lineCount))?.[1];
-          const lines: EngineInfo[] = [];
+          const [depth, group] = groups.find(([, ranks]) => ranks.has(1) && (!bestRoot || ranks.get(1)?.pv[0] === bestRoot) && new Set([...ranks.values()].map(info => info.pv[0])).size === ranks.size) ?? [];
+          let lines: EngineInfo[] = [];
           if (group) for (let rank = 1; rank <= lineCount; rank++) { const info = group.get(rank); if (!info) break; lines.push(info); }
-          return { perspective: board.turn() === "w" ? "WHITE" : "BLACK", bestMove: lines[0]?.pv[0] ?? null, evaluation: lines[0] ?? evaluation, ...((settings.multiPv ?? 1) > 1 ? { variations: lines } : {}) };
+          if (multi && depth !== undefined && lines.length) {
+            // A search stopped inside an iteration leaves a line as a bare bound with a move or two, or not reached at all.
+            // The iteration before still has those lines in full, so every candidate keeps a whole continuation at its own depth.
+            const recent = (info: EngineInfo | undefined) => info && info.depth >= depth - 1 ? info : undefined;
+            const settled = lines.map(info => info.score.bound === "exact" ? info : recent(exact.get(info.pv[0])) ?? info);
+            const roots = new Set(settled.map(info => info.pv[0]));
+            const missing = [...exact.values()].filter(info => !roots.has(info.pv[0]) && recent(info)).sort((a, b) => worth(b) - worth(a)).slice(0, lineCount - settled.length);
+            lines = [settled[0], ...[...settled.slice(1), ...missing].sort((a, b) => worth(b) - worth(a))];
+          }
+          return { perspective: board.turn() === "w" ? "WHITE" : "BLACK", bestMove: lines[0]?.pv[0] ?? null, evaluation: lines[0] ?? evaluation, ...(multi ? { variations: lines } : {}) };
         };
         let result: EngineResult | undefined;
         let failure: EngineError | undefined;
@@ -104,8 +118,7 @@ export function createUciEngine(config: EngineConfig, profile: UciProfile, start
               const bestMove = parseBestMove(text);
               const legal = board.moves({ verbose: true }).map(move => move.from + move.to + (move.promotion ?? ""));
               if ((bestMove === null && legal.length > 0) || (bestMove !== null && !legal.includes(bestMove))) throw new EngineError("PROTOCOL", `${profile.name} returned a best move inconsistent with the position.`);
-              result = { ...snapshot(true, bestMove), bestMove };
-              if ((settings.multiPv ?? 1) > 1 && !result.variations?.length) result = { ...snapshot(false, bestMove), bestMove };
+              result = { ...snapshot(bestMove), bestMove };
               finish();
             } else {
               if (profile.ignoreEvaluation) return;
@@ -118,6 +131,7 @@ export function createUciEngine(config: EngineConfig, profile: UciProfile, start
                 catch { throw new EngineError("PROTOCOL", `${profile.name} returned an illegal principal variation.`); }
                 const ranks = variations.get(info.depth) ?? new Map<number, EngineInfo>();
                 ranks.set(rank, info); variations.set(info.depth, ranks);
+                if (multi && info.score.bound === "exact" && info.pv.length && info.depth >= (exact.get(info.pv[0])?.depth ?? 0)) exact.set(info.pv[0], info);
                 // Bound retained depth snapshots; keep only recent search iterations.
                 if (variations.size > 32) variations.delete(Math.min(...variations.keys()));
                 if (rank === 1) evaluation = info;

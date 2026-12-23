@@ -3,15 +3,18 @@
 import styles from "./game-review.module.css";
 import { Chess } from "chess.js";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { NormalizedEvaluation } from "@/types/analysis";
 import type { ChessColor } from "@/types/game";
 import type { AnalysisStatus, ReviewGame } from "@/types/saved-game";
 import { gameAccuracy, winPercent } from "@/lib/analysis/accuracy";
-import { playLine } from "@/lib/analysis/lines";
+import { playLine, type LineStep } from "@/lib/analysis/lines";
 import { isError, reviewMark } from "@/lib/analysis/marks";
 import { phaseSpans } from "@/lib/analysis/phases";
 import { bookMoment, moveVerdict } from "@/lib/analysis/verdict";
 import { UNKNOWN_OPENING, openingFamily, openingFamilyHref } from "@/lib/openings/family";
+import type { AnalysisPosition, Candidate, PositionResult } from "@/lib/position-analysis/contract";
+import { candidateSteps, lineStart, planMoves } from "@/lib/position-analysis/plan";
 import { PositionAnalysisPanel } from "@/components/analysis/position-panel";
 import { boardTheme } from "@/components/chess/board-theme";
 import { ExplorationBoard } from "@/components/chess/exploration-board";
@@ -30,8 +33,13 @@ import { ReviewClosing } from "./review-closing";
 import { ReviewSummary } from "./review-summary";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 
-/** An engine line stepped through on the board: the better move ("best"), or what the played move leads to ("explain"). */
-type Line = { kind: "best" | "explain"; index: number };
+/**
+ * An engine line stepped through on the board: the better move ("best"), what the played move leads to ("explain"),
+ * or one of the live candidates ("engine"). A candidate's line is kept as it was when opened, with the position it
+ * was searched from, so the search does not start again under it.
+ */
+type Line = { kind: "best" | "explain"; index: number }
+  | { kind: "engine"; index: number; rank: number; steps: LineStep[]; evaluation: NormalizedEvaluation; fen: string; position: AnalysisPosition };
 /** What the panel shows: the summary a review opens on, the game move by move, or the closing cards after the last move. */
 type View = "summary" | "moves" | "closing";
 const tabs = ["coaching", "engine"] as const;
@@ -66,6 +74,12 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
   // A review opens on its summary; a link to a particular move goes straight to it.
   const [view, setView] = useState<View>(selectedPly > 0 ? "moves" : "summary");
   const [line, setLine] = useState<Line | null>(null);
+  // A candidate's line playing itself on the board, a move a second.
+  const [running, setRunning] = useState(false);
+  // What the live engine search shows for the position on the board, and the candidate the viewer points at.
+  const [live, setLive] = useState<PositionResult | null>(null);
+  const [focus, setFocus] = useState<number | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const [exploration, setExploration] = useState<string | null>(null);
   // Starting FEN of a practice game against the engine. Like exploration, it leaves the recorded game.
   const [practice, setPractice] = useState<string | null>(null);
@@ -89,9 +103,13 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
   const bestLine = useMemo(() => selectedMove && analysis?.bestMoveSan && mark !== "best"
     ? playLine(selectedMove.fenBefore, analysis.pvSan.length ? analysis.pvSan : [analysis.bestMoveSan], 8) : [], [selectedMove, analysis, mark]);
   const replyLine = useMemo(() => selectedMove ? playLine(selectedMove.fenBefore, [selectedMove.uci, ...(analysis?.after?.pv ?? [])], 9) : [], [selectedMove, analysis]);
-  const steps = line?.kind === "best" ? bestLine : replyLine;
+  const steps = line?.kind === "engine" ? line.steps : line?.kind === "best" ? bestLine : replyLine;
   const step = line && line.index > 0 ? steps[line.index - 1] : null;
-  const fen = line && selectedMove ? step?.fenAfter ?? selectedMove.fenBefore : selectedMove?.fenAfter ?? game.initialFen;
+  const lineFen = line?.kind === "engine" ? line.fen : selectedMove?.fenBefore;
+  const fen = line && lineFen ? step?.fenAfter ?? lineFen : selectedMove?.fenAfter ?? game.initialFen;
+  // The live search follows the board, except under a candidate's own line: that stays on the position it came from.
+  const gamePosition = useMemo(() => ({ startFen: game.initialFen, moves: game.moves.slice(0, selectedPly).map(move => move.uci) }), [game, selectedPly]);
+  const analysisPosition = line?.kind === "engine" ? line.position : line ? { startFen: fen, moves: [] } : gamePosition;
   const positionEnded = useMemo(() => { try { return new Chess(selectedMove?.fenAfter ?? game.initialFen).isGameOver(); } catch { return true; } }, [selectedMove, game.initialFen]);
 
   const analyzed = game.moves.filter(move => move.analysis);
@@ -137,7 +155,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
     setView(next);
   }, []);
   const start = useCallback(() => { if (selectedPly === 0) select(1); else setView("moves"); }, [selectedPly, select]);
-  const openLine = (kind: Line["kind"], index: number) => {
+  const openLine = (kind: "best" | "explain", index: number) => {
     const moves = kind === "best" ? bestLine : replyLine;
     const next = Math.max(0, Math.min(moves.length, index));
     if (next > 0) play(moves[next - 1].san);
@@ -150,6 +168,13 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
     if (next !== line.index) play(next > line.index ? steps[next - 1].san : "");
     setLine({ ...line, index: next });
   }, [line, steps, play]);
+  const openCandidate = (candidate: Candidate, root: string, index: number, run = false) => {
+    const moves = candidateSteps(root, candidate);
+    const next = Math.max(0, Math.min(moves.length, index));
+    if (next > 0) play(moves[next - 1].san);
+    setPlaying(false); setRunning(run);
+    setLine({ kind: "engine", index: next, rank: candidate.rank, steps: moves, evaluation: candidate.evaluation, fen: root, position: analysisPosition });
+  };
   const leave = (startFen: string, mode: "explore" | "practice") => {
     setPlaying(false); setLine(null);
     if (mode === "explore") setExploration(startFen); else setPractice(startFen);
@@ -167,13 +192,29 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
       // The arrows walk the whole review: from the summary into the game, and past the last move to the closing cards.
       if (view === "summary") { if (delta > 0 && total > 0) start(); }
       else if (view === "closing") { if (delta < 0) setView("moves"); }
-      else if (line) stepLine(line.index + delta);
+      else if (line) { setRunning(false); stepLine(line.index + delta); }
       else if (delta > 0 && selectedPly === total && total > 0) show("closing");
       else select(selectedPly + delta);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [select, stepLine, start, show, selectedPly, total, away, line, view]);
+
+  const lineRunning = running && line?.kind === "engine" && line.index < steps.length;
+  useEffect(() => {
+    if (!lineRunning || !line) return;
+    const timer = setTimeout(() => stepLine(line.index + 1), 1000);
+    return () => clearTimeout(timer);
+  }, [lineRunning, line, stepLine]);
+
+  // The engine tab scrolls inside the panel: bring the candidate lines up as they arrive rather than leave them under the fold.
+  const liveCount = live?.candidates.length ?? 0;
+  useEffect(() => {
+    const top = topRef.current, lines = top?.querySelector('section[aria-label="Deeper position analysis"]');
+    if (!top || !lines || !liveCount) return;
+    const view = top.getBoundingClientRect(), box = lines.getBoundingClientRect();
+    if (box.bottom > view.bottom) top.scrollTop += Math.min(box.top - view.top - 8, box.bottom - view.bottom + 8);
+  }, [liveCount]);
 
   const autoplay = playing && view === "moves" && !away && !line && selectedPly < total;
   useEffect(() => {
@@ -233,8 +274,24 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
   // The coach's line on a move it wrote nothing about: the opening, a forced mate, what an error cost, or the plain mark.
   const verdict = selectedMove ? moveVerdict({ move: selectedMove, mark, previousMark: selectedPly > 1 ? marks[selectedPly - 2] : null,
     book: bookMoment(game.moves, selectedPly - 1), reply: replyLine[1]?.san, userColor, spent, baseSeconds: details.baseSeconds }) : "";
-  const boardMark = !line ? shownMark : line.index !== 1 ? null : line.kind === "best" ? "best" : shownMark;
-  const evaluation = line ? (line.kind === "best" || line.index === 0 ? analysis?.before : analysis?.after) : selectedPly === 0 ? game.moves[0]?.analysis?.before : analysis?.after;
+  const boardMark = !line ? shownMark : line.kind === "engine" || line.index !== 1 ? null : line.kind === "best" ? "best" : shownMark;
+  // The live candidates count only while the board shows the very position they were searched for.
+  const liveHere = live && line?.kind !== "engine" && live.fen.split(" ", 2).join(" ") === fen.split(" ", 2).join(" ") ? live : null;
+  // With the live search on, its candidates take the board: every first move, the first choice strongest, or the
+  // next moves of the line the viewer points at, fading as they get further away.
+  const liveArrows = useMemo(() => {
+    if (!liveHere?.candidates.length) return null;
+    const arrow = (uci: string, color: string) => ({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color });
+    const pointed = liveHere.candidates.find(candidate => candidate.rank === focus);
+    // One arrow per pair of squares: the board cannot draw two on top of each other.
+    const seen = new Set<string>();
+    const once = (uci: string) => !seen.has(uci.slice(0, 4)) && Boolean(seen.add(uci.slice(0, 4)));
+    if (pointed) return planMoves(candidateSteps(liveHere.fen, pointed)).filter(move => once(move.uci)).map((move, index) => arrow(move.uci, boardTheme.arrowPlan[index])).reverse();
+    return liveHere.candidates.filter(candidate => once(candidate.moves[0].uci))
+      .map(candidate => arrow(candidate.moves[0].uci, candidate.rank === 1 ? boardTheme.arrowBest : boardTheme.arrowCandidate)).reverse();
+  }, [liveHere, focus]);
+  const evaluation = line?.kind === "engine" ? line.evaluation : liveHere?.evaluation ? liveHere.evaluation
+    : line ? (line.kind === "best" || line.index === 0 ? analysis?.before : analysis?.after) : selectedPly === 0 ? game.moves[0]?.analysis?.before : analysis?.after;
 
   const header = (
     <header className={styles.header}>
@@ -272,13 +329,13 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
         {player(whiteBottom ? "BLACK" : "WHITE")}
         <div className={styles.boardRow}>
           <EvaluationBar evaluation={evaluation} whiteBottom={whiteBottom} />
-          <div className={styles.board}><ReplayBoard fen={fen} userColor={userColor} flipped={flipped} lastMove={line ? step?.uci : selectedMove?.uci} mark={boardMark} arrows={line ? undefined : arrows} /></div>
+          <div className={styles.board}><ReplayBoard fen={fen} userColor={userColor} flipped={flipped} lastMove={line ? step?.uci : selectedMove?.uci} mark={boardMark} arrows={liveArrows ?? (line ? undefined : arrows)} /></div>
         </div>
         {player(whiteBottom ? "WHITE" : "BLACK")}
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           {selectedMove ? `Move ${selectedMove.moveNumber}${selectedMove.color === "WHITE" ? "." : "..."} ${selectedMove.san}` : "Initial position"}
           {` · Half-move ${selectedPly} of ${total}`}
-          {line && ` · ${line.kind === "best" ? "Better line" : "Explanation"}, step ${line.index} of ${steps.length}`}
+          {line && ` · ${line.kind === "engine" ? `Engine line ${line.rank}` : line.kind === "best" ? "Better line" : "Explanation"}, step ${line.index} of ${steps.length}`}
         </p>
       </>}
     </div>
@@ -294,7 +351,22 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
   </div>;
   const coach = away
     ? <p className={styles.bubbleText}>{practice ? "Recorded evaluations and coaching are hidden while you play against the engine. Select a game move to leave the practice game, or return to review to restore your selected position." : "Recorded evaluations and coaching are hidden during exploration. Select a game move to leave the variation, or return to review to restore your selected position."}</p>
-    : !selectedMove ? <>
+    : line?.kind === "engine" ? <>
+      <div className={styles.bubble}>
+        <div className={styles.bubbleHead}>
+          <h2 className={styles.bubbleTitle}>Engine line {line.rank}: {steps[0]?.san}</h2>
+          <span className={styles.evalChip}>{shortEvaluation(line.evaluation)}</span>
+        </div>
+        <p className={styles.bubbleText} aria-live="polite">{step ? step.description : "The position the engine searched from."}</p>
+      </div>
+      <div className={styles.actions}>
+        <button type="button" className={button(false)} aria-label="Previous step" disabled={line.index === 0} onClick={() => { setRunning(false); stepLine(line.index - 1); }}>{icons.previous}</button>
+        <button type="button" className={button(false)} aria-label={lineRunning ? "Pause the line" : "Play the line"} aria-pressed={lineRunning} disabled={!lineRunning && line.index >= steps.length} onClick={() => setRunning(!lineRunning)}>{lineRunning ? icons.pause : icons.play}</button>
+        <button type="button" className={button(line.index < steps.length)} aria-label="Next step" disabled={line.index >= steps.length} onClick={() => { setRunning(false); stepLine(line.index + 1); }}>{icons.next}</button>
+        <button type="button" className={button(line.index >= steps.length)} onClick={() => setLine(null)}>Resume</button>
+      </div>
+      <button type="button" className={styles.quiet} onClick={() => leave(fen, "explore")}>Explore from this position</button>
+    </> : !selectedMove ? <>
       <div className={styles.bubble}>
         <h2 className={styles.bubbleTitle}>Starting position</h2>
         <p className={styles.bubbleText}>{analyzed.length > 0 ? "Step through the game move by move." : "Step through the moves. Analyze the game to see how each one rates."}</p>
@@ -351,7 +423,11 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
       line={bestLine} onPlayLine={index => openLine("best", index)} />
     {/* Very wide screens already show these links beside this panel, under the coach. */}
     {!wide && <div className="my-3">{tools(false)}</div>}
-    <PositionAnalysisPanel position={line ? { startFen: fen, moves: [] } : { startFen: game.initialFen, moves: game.moves.slice(0, selectedPly).map(move => move.uci) }} whiteBottom={whiteBottom} />
+    <PositionAnalysisPanel position={analysisPosition} whiteBottom={whiteBottom} board={{
+      line: line?.kind === "engine" ? { rank: line.rank, index: line.index, playing: lineRunning } : null,
+      onOpen: openCandidate, onStep: index => { setRunning(false); stepLine(index); }, onPlaying: setRunning, onClose: () => setLine(null),
+      onResult: setLive, onFocus: setFocus,
+    }} />
   </>;
 
   // One sentence on how the game went: the coach's own when there is one, otherwise what the engine results show.
@@ -403,12 +479,13 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
             }}>{name[0].toUpperCase() + name.slice(1)}</button>)}
             </div>}
           </div>
-          <div id={wide ? undefined : "review-tab-panel"} role={wide ? undefined : "tabpanel"} aria-labelledby={wide ? undefined : `review-tab-${tab}`} className={styles.top}>
+          <div ref={topRef} id={wide ? undefined : "review-tab-panel"} role={wide ? undefined : "tabpanel"} aria-labelledby={wide ? undefined : `review-tab-${tab}`} className={styles.top}>
             {showEngine ? engine : <section className={styles.coach} aria-label="Coaching">{coach}</section>}
           </div>
           <section className={styles.moves} aria-label="Moves">
             <MoveList moves={game.moves} marks={marks} notes={moveNotes} selectedPly={selectedPly} onSelect={select} className={styles.moveList}
-              line={line && steps.length > 0 ? { title: line.kind === "best" ? "Better line" : "What happens next", steps, index: line.index, onStep: stepLine } : null} />
+              line={line && steps.length > 0 ? { title: line.kind === "engine" ? `Engine line ${line.rank}` : line.kind === "best" ? "Better line" : "What happens next", steps, index: line.index,
+                start: line.kind === "engine" ? lineStart(line.fen) : undefined, onStep: index => { setRunning(false); stepLine(index); } } : null} />
           </section>
           {analyzed.length > 0 && <EvaluationGraph chances={chances} dots={dots} selectedPly={selectedPly} label={selectedMove ? `Move ${moveLabel}` : "Initial position"} onSelect={select} />}
           <nav aria-label="Move navigation" className={styles.nav}>

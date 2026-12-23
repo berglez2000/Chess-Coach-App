@@ -156,14 +156,14 @@ it("validates secondary MultiPV continuations too", async () => {
   const fixture = processFixture("info depth 14 multipv 1 score cp 250 pv e2e4\ninfo depth 14 multipv 2 score cp 20 pv d2d5\nbestmove e2e4\n");
   await expect(createStockfish({ ...config, multiPv: 2 }, fixture.start).analyze(fen)).rejects.toHaveProperty("code", "PROTOCOL");
 });
-it("streams coherent top-three iterations and returns the last complete depth", async () => {
+it("streams coherent top-three iterations and fills an unfinished depth from the one before", async () => {
   const fixture = processFixture("info depth 10 multipv 1 score cp 30 pv e2e4 e7e5\ninfo depth 10 multipv 2 score cp 20 pv d2d4 d7d5\ninfo depth 10 multipv 3 score cp 10 pv g1f3 g8f6\ninfo depth 11 multipv 1 score cp 35 pv e2e4 e7e5\nbestmove e2e4\n");
   const progress = vi.fn();
   const result = await createStockfish({ ...config, multiPv: 3 }, fixture.start).analyze(fen, { onProgress: progress });
-  expect(result.variations?.map(line => line.depth)).toEqual([10, 10, 10]);
+  expect(result.variations?.map(line => line.depth)).toEqual([11, 10, 10]);
   expect(result.variations?.map(line => line.pv[0])).toEqual(["e2e4", "d2d4", "g1f3"]);
   expect(progress).toHaveBeenCalledTimes(4);
-  expect(progress.mock.calls.at(-1)?.[0].variations?.map((line: { depth: number }) => line.depth)).toEqual([11]);
+  expect(progress.mock.calls.at(-1)?.[0].variations?.map((line: { depth: number }) => line.depth)).toEqual([11, 10, 10]);
   expect(fixture.commands).toContain("setoption name MultiPV value 3");
 });
 it("handles fewer legal roots and validates third-ranked continuations", async () => {
@@ -200,7 +200,23 @@ it("preserves validated move history in the UCI position command", async () => {
 it("keeps final candidates consistent with a changed engine best move", async () => {
   const fixture = processFixture("info depth 10 multipv 1 score cp 30 pv e2e4\ninfo depth 10 multipv 2 score cp 20 pv d2d4\ninfo depth 10 multipv 3 score cp 10 pv g1f3\ninfo depth 11 multipv 1 score cp 35 pv d2d4\nbestmove d2d4\n");
   const result = await createStockfish({ ...config, multiPv: 3 }, fixture.start).analyze(fen);
-  expect(result.bestMove).toBe("d2d4"); expect(result.variations?.[0].pv[0]).toBe("d2d4"); expect(result.variations).toHaveLength(1);
+  expect(result.bestMove).toBe("d2d4");
+  // The new first choice leads; the other two keep their lines from the finished depth, best first.
+  expect(result.variations?.map(line => [line.pv[0], line.depth])).toEqual([["d2d4", 11], ["e2e4", 10], ["g1f3", 10]]);
+});
+it("keeps a candidate's full line when the search stops on a bare score bound", async () => {
+  // Stockfish stopped while re-searching its second and third lines: one failed low with two moves, one was not reached.
+  const fixture = processFixture("info depth 10 multipv 1 score cp 30 pv e2e4 e7e5 g1f3\ninfo depth 10 multipv 2 score cp 25 pv d2d4 d7d5 c2c4\ninfo depth 10 multipv 3 score cp 10 pv g1f3 g8f6 d2d4\n"
+    + "info depth 11 multipv 1 score cp 35 pv e2e4 e7e5 g1f3 b8c6\ninfo depth 11 multipv 2 score cp 12 upperbound pv d2d4 d7d5\ninfo depth 10 multipv 3 score cp 10 pv g1f3 g8f6 d2d4\nbestmove e2e4\n");
+  const result = await createStockfish({ ...config, multiPv: 3 }, fixture.start).analyze(fen);
+  expect(result.variations).toEqual([
+    { depth: 11, score: { kind: "cp", value: 35, bound: "exact" }, pv: ["e2e4", "e7e5", "g1f3", "b8c6"] },
+    { depth: 10, score: { kind: "cp", value: 25, bound: "exact" }, pv: ["d2d4", "d7d5", "c2c4"] },
+    { depth: 10, score: { kind: "cp", value: 10, bound: "exact" }, pv: ["g1f3", "g8f6", "d2d4"] },
+  ]);
+  // A bound with nothing fuller behind it is still reported as it is.
+  const first = processFixture("info depth 9 multipv 1 score cp 30 pv e2e4\ninfo depth 9 multipv 2 score cp 12 lowerbound pv d2d4\nbestmove e2e4\n");
+  expect((await createStockfish({ ...config, multiPv: 2 }, first.start).analyze(fen)).variations?.[1]).toMatchObject({ score: { bound: "lower" }, pv: ["d2d4"] });
 });
 it.each([0, 5, 10, 20])("sets Stockfish skill %s without changing analysis defaults", async skillLevel => {
   const fixture = processFixture(); await createStockfish({ ...config, skillLevel }, fixture.start).analyze(fen);

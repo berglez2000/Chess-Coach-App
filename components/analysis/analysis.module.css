@@ -18,11 +18,41 @@
 .field input, .limit select { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 9px; background: var(--surface); color: var(--fg); }
 .field input { width: 100%; }
 .limit { display: grid; gap: 4px; font-size: 12px; }
-.results { display: flex; align-items: stretch; gap: 12px; min-height: 100px; }
+/* Thinking time sits at the end of the title's row. */
+.time { margin-left: auto; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--surface); color: var(--fg); font-size: 13px; }
+.time:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.results { display: flex; align-items: stretch; gap: 12px; }
 .lines { flex: 1; min-width: 0; }
-.candidate { border-bottom: 1px solid var(--border-light); padding: 12px 0; }
-.score { margin-left: auto; font: 600 14px var(--font-mono); color: var(--green); }
-.continuation { margin: 10px 0; font: 12px/1.8 var(--font-mono); overflow-wrap: anywhere; }
+.turn { font-size: 13px; font-weight: 600; }
+.turn span { font-weight: 400; color: var(--fg-3); }
+.candidate { display: grid; gap: 6px; margin: 0 -8px; padding: 10px 8px; border-top: 1px solid var(--border-light); border-radius: 8px; }
+.candidate[data-focus], .candidate[data-active] { background: var(--surface-2); }
+.candidateHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.candidateHead strong { font-size: 15px; }
+.pick { border-radius: 6px; cursor: pointer; }
+.pick:hover strong, .pick[aria-pressed=true] strong { color: var(--green); }
+.score { font: 600 14px var(--font-mono); }
+.gap { font-size: 12px; color: var(--fg-3); }
+.gap[data-equal] { color: var(--green); }
+.depth { margin-left: auto; font-size: 12px; color: var(--fg-3); }
+.run { align-self: center; width: 28px; height: 24px; border: 1px solid var(--border); border-radius: 6px; font-size: 10px; line-height: 1; cursor: pointer; }
+.run:hover, .run[aria-pressed=true] { background: var(--green); border-color: var(--green); color: var(--on-green); }
+.plan { font-size: 12px; color: var(--green); }
+.continuation { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.number { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--fg-3); }
+.chip { border-radius: 5px; padding: 0 5px; font-weight: 600; cursor: pointer; }
+.chip:hover { background: var(--surface-3); }
+.chip[aria-current] { background: var(--green); color: var(--on-green); }
+.more { padding: 0 5px; font-size: 12px; color: var(--fg-3); cursor: pointer; }
+.more:hover { color: var(--fg); text-decoration: underline; }
+.stepper { display: flex; gap: 6px; }
+.stepper .button { padding: 5px 12px; }
+.pick:focus-visible, .run:focus-visible, .chip:focus-visible, .more:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+/* Inside a host's own card the panel is a section of it, not a card within a card. */
+.panel[data-embedded] { padding: 14px 0 0; border: 0; border-top: 1px solid var(--border-light); border-radius: 0; background: none; gap: 10px; }
+.panel[data-embedded] h2 { font-size: 16px; }
+.panel[data-embedded] .time { padding: 6px 8px; }
+.panel[data-embedded] .primary, .panel[data-embedded] .button { padding: 7px 12px; }
 .error { background: var(--status-error-bg); color: var(--status-error); border-radius: 8px; padding: 12px; font-size: 13px; }
 .terminal { padding: 12px 0; font-weight: 600; }
 .moves { display: flex; gap: 5px; flex-wrap: wrap; }

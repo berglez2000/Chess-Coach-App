@@ -24,6 +24,8 @@ export function ReviewClosing({ game, marks, phases, userColor, onSelectPly, chi
   type Move = typeof moves[number];
   const label = (move: Move) => `${move.moveNumber}${move.color === "WHITE" ? "." : "…"} ${move.san}`;
   const loss = (move: Move) => (move.analysis && winChanceLoss(move.color, move.analysis)) ?? 0;
+  // Where the game first left everything the player's other games had played.
+  const fresh = moves.find(move => move.history);
   return <section className={styles.screen} aria-label="Review takeaways">
     <div className={styles.screenBody}>
       {children ? <div className={styles.bubble}>
@@ -50,6 +52,7 @@ export function ReviewClosing({ game, marks, phases, userColor, onSelectPly, chi
             {accuracy?.[userColor] != null && <strong title="Your accuracy in this phase">{accuracy[userColor].toFixed(1)}%</strong>}
           </header>
           {phase === "opening" && <p className={styles.cardNote}>{game.metadata.openingName ?? UNKNOWN_OPENING}</p>}
+          {fresh && fresh.ply > first && fresh.ply <= last + 1 && <p>Your other games went the same way until <button type="button" className="font-semibold underline" onClick={() => onSelectPly(fresh.ply)}>{label(fresh)}</button>, a new move from {fresh.color === userColor ? "you" : "your opponent"}.</p>}
           {own.some(move => marks[move.ply - 1]) && <p>{errors.length ? `${list.format(tally)} from you.` : "No slips from you here."}</p>}
           {costliest.length > 0 && <div className={styles.chipRow}>{[...costliest].sort((a, b) => a.ply - b.ply).map(move =>
             <button key={move.ply} type="button" className={styles.moveChip} aria-label={`${label(move)} — ${marks[move.ply - 1]}`} onClick={() => onSelectPly(move.ply)}><MoveMark mark={marks[move.ply - 1]!} />{label(move)}</button>)}</div>}

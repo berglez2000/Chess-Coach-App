@@ -8,6 +8,7 @@ import type { GameResult } from "@/types/game";
 import { COACHING_CATEGORIES, COACHING_CLASSIFICATIONS } from "@/lib/coaching/contract";
 import { openingNamesByPly } from "@/lib/openings/classify";
 import { summarizeOpeningFamilies, type OpeningFamilySummary } from "@/lib/openings/overview";
+import { POSITION_HISTORY_PLIES, positionHistory, positionPrefixes } from "./position-history";
 
 const summarySelect = {
   id: true, whiteName: true, blackName: true, result: true, playedAt: true,
@@ -57,6 +58,13 @@ export async function findGame(db: PrismaClient, id: string, ownerId: string): P
   const positivePlies = positiveHighlightPlies(stored.userColor, stored.moves);
   // Named here so the opening book stays on the server; the review shows the name of the position it is on.
   const openingNames = openingNamesByPly(stored.initialFen, stored.moves.map(move => move.fenAfter));
+  // The moves the owner's other games, played with the same colour, made from this game's early positions.
+  // Only moves from those very positions are read, so the cost follows the games that share them, not the library.
+  const prefixes = positionPrefixes(stored.moves);
+  const history = positionHistory(stored.moves, prefixes.length === 0 ? [] : await db.gameMove.findMany({
+    where: { ply: { lte: POSITION_HISTORY_PLIES }, game: { ownerId: requireOwnerId(ownerId), userColor: stored.userColor, id: { not: stored.id } }, OR: prefixes.map(prefix => ({ fenBefore: { startsWith: prefix } })) },
+    select: { gameId: true, ply: true, san: true, fenBefore: true, game: { select: { result: true, playedAt: true, createdAt: true } } },
+  }), stored.userColor);
 
   return {
     coachingRevision: stored.coachingRevision,
@@ -76,6 +84,7 @@ export async function findGame(db: PrismaClient, id: string, ownerId: string): P
         ...(display.comments[move.ply] ? { pgnComment: display.comments[move.ply] } : {}),
         ...(positivePlies.has(move.ply) ? { positiveHighlight: true } : {}),
         ...(openingNames[index] ? { openingName: openingNames[index].name } : {}),
+        ...(history.has(move.ply) ? { history: history.get(move.ply) } : {}),
         analysis: toReviewAnalysis(engineAnalysis),
         coaching: toReviewCoachingAnnotation(coachingAnnotation),
       })),

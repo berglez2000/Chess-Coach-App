@@ -3,6 +3,7 @@ import type { ReviewAnalysis } from "@/lib/analysis/review";
 import type { CoachingCategory, CoachingClassification } from "@/lib/coaching/contract";
 import type { ChessColor, ParsedGame, ParsedGameMove } from "./game";
 import type { PgnGameDetails } from "@/lib/pgn/review-metadata";
+import type { PositionHistory } from "@/lib/games/position-history";
 
 export type AnalysisStatus = "PENDING" | "ENGINE_RUNNING" | "ENGINE_COMPLETED" | "AI_RUNNING" | "COMPLETED" | "FAILED";
 
@@ -35,6 +36,8 @@ export type ReviewGame = Pick<ParsedGame, "initialFen" | "metadata"> & {
     note?: string;
     /** Our name for the position after this move, on the half-moves where the opening book has one. */
     openingName?: string;
+    /** What the owner's other games played from the position before this move, where the move itself is new to them. */
+    history?: PositionHistory;
   })[];
   coaching?: GameCoachingSummary | null;
   /** The owner's own note on the whole game. */

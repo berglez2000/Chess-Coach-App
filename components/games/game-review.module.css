@@ -66,6 +66,12 @@
 .category, .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--fg-3); }
 .meta { margin-top: 8px; }
 .pgn { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: 13px; }
+.history { display: grid; gap: 4px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: 13px; line-height: 1.45; }
+.history strong { display: block; color: var(--fg-3); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.history li { display: flex; align-items: baseline; gap: 12px; }
+.history a { min-width: 5.5em; font-weight: 600; text-decoration: underline; }
+.history li > span:first-of-type, .history small { color: var(--fg-3); font-size: inherit; }
+.history li > span:first-of-type { min-width: 4.5em; }
 .note { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .actions { display: flex; gap: 8px; }
 .action { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 6px 12px; border-radius: 8px; background: var(--surface-3); font-size: 13.5px; font-weight: 600; white-space: nowrap; }

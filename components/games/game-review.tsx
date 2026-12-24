@@ -29,6 +29,7 @@ import { MoveList } from "./move-list";
 import { MARKS, MoveMark, type DisplayMark } from "./move-mark";
 import { CoachingSummaryPanel } from "./coaching-summary-panel";
 import { NoteEditor } from "./note-editor";
+import { PositionHistoryNote } from "./position-history-note";
 import { ReviewClosing } from "./review-closing";
 import { ReviewSummary } from "./review-summary";
 import { useMediaQuery } from "@/components/ui/use-media-query";
@@ -405,6 +406,7 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
         <p className={styles.bubbleText}>{coaching?.headline ?? (verdict
           || (analysis ? "The saved engine results are too thin to rate this move." : status === "ENGINE_RUNNING" ? "The engine is still analyzing this game." : "This move has not been analyzed yet."))}</p>
         {(selectedMove.pgnAnnotation || selectedMove.pgnComment) && <p className={styles.pgn}><span className="font-semibold">From your PGN: </span>{selectedMove.pgnAnnotation && <span className="font-mono font-semibold">{selectedMove.san}{selectedMove.pgnAnnotation} </span>}{selectedMove.pgnComment}</p>}
+        {selectedMove.history && <PositionHistoryNote history={selectedMove.history} move={selectedMove} own={selectedMove.color === userColor} />}
         {(selectedMove.positiveHighlight || spent !== undefined) && <p className={styles.meta}>{selectedMove.positiveHighlight && <span>Positive highlight</span>}{spent !== undefined && <span>{spent} s spent</span>}</p>}
         {gameId && <div className={styles.note}><NoteEditor key={selectedMove.ply} gameId={gameId} ply={selectedMove.ply} subject={moveLabel} note={moveNotes[selectedMove.ply] ?? ""} onSaved={note => setMoveNotes(notes => ({ ...notes, [selectedMove.ply]: note }))} /></div>}
       </div>

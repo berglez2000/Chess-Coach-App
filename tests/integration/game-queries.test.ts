@@ -88,6 +88,35 @@ it("lists the games of one opening family and counts the results in each", async
     await db.user.deleteMany({ where: { id: { in: [owner, stranger] } } });
   }
 });
+it("tells a review what the owner's other games played from its positions", async () => {
+  const owner = await createTestOwner(db), stranger = await createTestOwner(db);
+  const italian = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5";
+  const save = async (user: string, moves: string, userColor: "WHITE" | "BLACK", date: string) => {
+    const parsed = parsePgn(`[Date "${date}"]\n\n${moves}`);
+    return (await db.game.create({ data: { ownerId: user, pgn: parsed.pgn, initialFen: parsed.initialFen, ...parsed.metadata, playedAt: new Date(parsed.metadata.playedAt!), userColor, moves: { create: parsed.moves } }, select: { id: true } })).id;
+  };
+  try {
+    const first = await save(owner, `${italian} 4. c3 Nf6 5. d3 d6 6. O-O h6 1-0`, "WHITE", "2026.12.01");
+    const second = await save(owner, `${italian} 4. c3 Nf6 5. d4 0-1`, "WHITE", "2026.12.10");
+    // Neither the owner's games from the other side of the board nor anyone else's games count.
+    await save(owner, `${italian} 4. b4 1-0`, "BLACK", "2026.12.11");
+    await save(stranger, `${italian} 4. Nc3 1-0`, "WHITE", "2026.12.12");
+    const reviewed = await save(owner, `${italian} 4. d3 Nf6 5. O-O d6 6. c3 a6 *`, "WHITE", "2026.12.24");
+
+    const saved = await findGame(db, reviewed, owner);
+    expect(saved?.game.moves.flatMap(move => move.history ? [[move.ply, move.history]] : [])).toEqual([
+      [7, { games: 2, moves: [{ san: "c3", games: 2, record: { wins: 1, draws: 0, losses: 1 }, gameId: second, ply: 7 }] }],
+      // The first game reached the same position by another move order.
+      [12, { games: 1, moves: [{ san: "h6", games: 1, record: { wins: 1, draws: 0, losses: 0 }, gameId: first, ply: 12 }] }],
+    ]);
+    // The older game is told about the later ones too.
+    expect((await findGame(db, second, owner))?.game.moves.flatMap(move => move.history ? [[move.ply, move.history.moves.map(choice => choice.san)]] : [])).toEqual([[9, ["d3"]]]);
+    expect((await findGame(db, (await db.game.findFirstOrThrow({ where: { ownerId: stranger }, select: { id: true } })).id, stranger))?.game.moves.some(move => move.history)).toBe(false);
+  } finally {
+    await db.game.deleteMany({ where: { ownerId: { in: [owner, stranger] } } });
+    await db.user.deleteMany({ where: { id: { in: [owner, stranger] } } });
+  }
+});
 it("returns null for missing IDs", async () => {
   expect(await findGame(db, randomUUID(), ownerId)).toBeNull();
 });

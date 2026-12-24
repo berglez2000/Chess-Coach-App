@@ -91,6 +91,17 @@ describe("Import form", () => {
     expect(screen.getByRole("button", { name: "Import and Analyze" })).toBeEnabled();
   });
 
+  it("links to the saved game when the same moves were already imported", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: { code: "DUPLICATE_GAME", message: "This game is already in your library.", gameId: "first-game" } }, { status: 409 })));
+    render(<ImportForm />);
+    fill();
+    submit();
+    expect(await screen.findByRole("alert")).toHaveTextContent("already in your library");
+    expect(screen.getByRole("link", { name: "Open the saved game" })).toHaveAttribute("href", "/games/first-game");
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Game PGN")).toHaveValue("1. e4 e5 *");
+  });
+
   it("retains input and offers retry after a transport failure", async () => {
     render(<ImportForm importAction={vi.fn().mockRejectedValue(new Error("private transport error"))} />);
     fill();

@@ -8,7 +8,7 @@ export const requestGameImport: ImportAction = async (data) => {
   });
   const result = await response.json() as ImportResponse;
   if ("error" in result) {
-    return { status: "error", message: result.error.message, fields: result.error.fields };
+    return { status: "error", message: result.error.message, fields: result.error.fields, duplicateGameId: result.error.gameId };
   }
   if (!response.ok) throw new Error("Import request failed.");
   return { status: "success", gameId: result.gameId, userColor: result.userColor, game: result.game };

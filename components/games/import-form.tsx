@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { requestGameImport } from "@/lib/games/import-request";
 import { MAX_PGN_LENGTH } from "@/lib/validation/import-game";
@@ -65,7 +66,7 @@ export function ImportForm({ importAction = requestGameImport }: { importAction?
           {pending ? "Importing…" : "Import and Analyze"}
         </button><p className={styles.hint}>You can revisit this game in your library.</p></div>
         {pending && <p role="status" className={shared.notice}>Checking and saving your game…</p>}
-        {!pending && state.status === "error" && <p role="alert" className={shared.error}>{state.message}</p>}
+        {!pending && state.status === "error" && <p role="alert" className={shared.error}>{state.message}{state.duplicateGameId && <> <Link href={`/games/${state.duplicateGameId}`} className={styles.duplicateLink}>Open the saved game</Link></>}</p>}
       </form>
       {!pending && state.status === "success" && <p role="status" className={`${shared.success} ${styles.success}`}>Game saved. Opening review to start analysis…</p>}
     </>

@@ -17,8 +17,10 @@ export async function POST(request: Request) {
   // Connect only after validation; configuration failures are sanitized by the service.
   const result = await importGame(input, {
     create: (game, color, recordingId) => createImportRepository(getDb(), user.id).create(game, color, recordingId),
+    findDuplicate: game => createImportRepository(getDb(), user.id).findDuplicate(game),
   });
-  return Response.json(result, { status: "error" in result ? result.error.code === "IMPORT_FAILED" ? 500 : 400 : 201 });
+  const failure = "error" in result ? result.error.code : null;
+  return Response.json(result, { status: failure === "IMPORT_FAILED" ? 500 : failure === "DUPLICATE_GAME" ? 409 : failure ? 400 : 201 });
 }
 
 export async function GET() {

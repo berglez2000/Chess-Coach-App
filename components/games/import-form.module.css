@@ -16,6 +16,7 @@
 .footer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding-top: 20px; border-top: 1px solid var(--border-light); }
 .footer .hint { margin: 0; }
 .success { margin-top: 20px; }
+.duplicateLink { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .guide { padding: 24px; border: 1px solid var(--border-light); border-radius: var(--r-lg); background: var(--surface-2); }
 .guide > .icon { margin-bottom: 16px; background: var(--surface); }
 .guide > p { margin-top: 10px; color: var(--fg-2); font-size: 13px; line-height: 1.75; }

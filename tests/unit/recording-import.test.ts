@@ -36,7 +36,8 @@ it("names the opening of a recorded board game like any other import", async () 
   expect(create.mock.calls[0][0].data).toMatchObject({ openingName: "Italian Game", eco: "C50", openingFamily: "Italian Game" });
 });
 it("validates recording IDs before calling the repository", async () => {
-  const create = vi.fn();
-  expect(await importGame({ userColor: "WHITE", pgn: "1. e4 *", recordingId: "bad" }, { create })).toHaveProperty("error");
+  const create = vi.fn(); const findDuplicate = vi.fn();
+  expect(await importGame({ userColor: "WHITE", pgn: "1. e4 *", recordingId: "bad" }, { create, findDuplicate })).toHaveProperty("error");
   expect(create).not.toHaveBeenCalled();
+  expect(findDuplicate).not.toHaveBeenCalled();
 });

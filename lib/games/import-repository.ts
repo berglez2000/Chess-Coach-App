@@ -5,6 +5,22 @@ import type { ImportRepository } from "./import-game";
 
 export function createImportRepository(db: PrismaClient, ownerId: string | null = null): ImportRepository {
   return {
+    async findDuplicate(game) {
+      const last = game.moves.at(-1);
+      if (ownerId === null || !last) return null;
+      // The final position narrows the search; only an identical move list counts as the same game.
+      const candidates = await db.game.findMany({
+        where: {
+          ownerId: requireOwnerId(ownerId),
+          initialFen: game.initialFen,
+          moves: { some: { ply: last.ply, fenAfter: last.fenAfter }, none: { ply: { gt: last.ply } } },
+        },
+        select: { id: true, moves: { orderBy: { ply: "asc" }, select: { uci: true } } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      const duplicate = candidates.find(saved => saved.moves.length === game.moves.length && saved.moves.every((move, index) => move.uci === game.moves[index].uci));
+      return duplicate ? { id: duplicate.id } : null;
+    },
     async create(game, userColor, recordingId) {
       const owner = ownerId === null ? null : requireOwnerId(ownerId);
       // Stable owner-scoped primary key provides atomic retry protection without a migration.

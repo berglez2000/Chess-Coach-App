@@ -6,6 +6,8 @@ import type { ImportResponse } from "@/types/import";
 
 export interface ImportRepository {
   create(game: ParsedGame, userColor: ChessColor, recordingId?: string): Promise<{ id: string }>;
+  /** A game the owner already saved with exactly these moves, if any. */
+  findDuplicate(game: ParsedGame): Promise<{ id: string } | null>;
 }
 
 export async function importGame(input: unknown, repository: ImportRepository): Promise<ImportResponse> {
@@ -20,6 +22,9 @@ export async function importGame(input: unknown, repository: ImportRepository): 
   }
   try {
     const game = parsePgn(validated.data.pgn);
+    // Recordings carry their own retry protection; only pasted PGNs are checked against the library.
+    const duplicate = validated.data.recordingId ? null : await repository.findDuplicate(game);
+    if (duplicate) return { error: { code: "DUPLICATE_GAME", message: "This game is already in your library.", gameId: duplicate.id } };
     const { id } = validated.data.recordingId
       ? await repository.create(game, validated.data.userColor, validated.data.recordingId)
       : await repository.create(game, validated.data.userColor);

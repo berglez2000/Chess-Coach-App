@@ -3,7 +3,7 @@
 #   sudo bash 01-server-setup.sh
 #
 # What it does, in order:
-#   1. Installs system packages: PostgreSQL, Stockfish, git, ufw, Node.js 24.
+#   1. Installs system packages: PostgreSQL, git, ufw, Node.js 24, and Stockfish 19 from its official release.
 #   2. Creates an unprivileged system user "chess" that will own and run the app.
 #   3. Creates the PostgreSQL role and database with a random password.
 #   4. Writes /etc/chess-coach/env with generated secrets (readable only by root and chess).
@@ -18,6 +18,10 @@ ENV_DIR="/etc/chess-coach"
 ENV_FILE="$ENV_DIR/env"
 DB_NAME="chess_coach"
 DB_USER="chess_coach"
+# Ubuntu's stockfish package is version 16. The official universal build picks the code path for this CPU when it starts.
+SF_DIR="/opt/stockfish/19"
+SF_URL="https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz"
+SF_SHA256="9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f"
 REPO_URL="${REPO_URL:-git@github.com:berglez2000/Chess-Coach-App.git}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -26,14 +30,23 @@ if [[ $EUID -ne 0 ]]; then echo "Run as root: sudo bash $0" >&2; exit 1; fi
 echo "== 1/5 System packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y ca-certificates curl gnupg git ufw postgresql postgresql-contrib stockfish rsync
+apt-get install -y ca-certificates curl gnupg git ufw postgresql postgresql-contrib rsync
 
 if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(".")[0]')" != "24" ]]; then
   # NodeSource provides a system-wide Node 24; nvm is per-user and awkward under systemd.
   curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
   apt-get install -y nodejs
 fi
-echo "node $(node --version), npm $(npm --version), stockfish at $(command -v stockfish)"
+if [[ ! -x "$SF_DIR/stockfish" ]]; then
+  SF_TMP="$(mktemp -d)"
+  curl -fsSL -o "$SF_TMP/stockfish.tar.gz" "$SF_URL"
+  echo "$SF_SHA256  $SF_TMP/stockfish.tar.gz" | sha256sum --check --quiet
+  tar -xzf "$SF_TMP/stockfish.tar.gz" -C "$SF_TMP"
+  install -D -m 755 "$SF_TMP/stockfish/stockfish-linux-x86-64-universal" "$SF_DIR/stockfish"
+  install -m 644 "$SF_TMP/stockfish/Copying.txt" "$SF_DIR/Copying.txt"
+  rm -rf "$SF_TMP"
+fi
+echo "node $(node --version), npm $(npm --version), stockfish at $SF_DIR/stockfish"
 
 echo "== 2/5 Application user"
 if ! id -u "$APP_USER" >/dev/null 2>&1; then

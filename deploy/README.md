@@ -5,7 +5,7 @@ Target: one Ubuntu Server 24.04 VM on Proxmox (4 vCPU, 6 GB RAM, 30 GB disk), re
 ```
  Browser ──WireGuard VPN──> VM-IP:3000  Next.js (systemd: chess-coach)
                                                 │
-                                                ├── spawns /usr/games/stockfish
+                                                ├── spawns /opt/stockfish/19/stockfish
                                                 └── 127.0.0.1:5432  PostgreSQL (systemd: postgresql)
 ```
 
@@ -13,7 +13,7 @@ Target: one Ubuntu Server 24.04 VM on Proxmox (4 vCPU, 6 GB RAM, 30 GB disk), re
 |---|---|---|
 | Node 24 + Next.js | the app itself | `/opt/chess-coach/app`, run by user `chess` |
 | PostgreSQL | games, users, puzzles | system service, local socket only |
-| Stockfish | engine; one process per game review, and up to two kept running for the analysis board and play | `/usr/games/stockfish` |
+| Stockfish | engine; one process per game review, and up to two kept running for the analysis board and play | `/opt/stockfish/19/stockfish` |
 | systemd unit | keeps app alive, restarts on crash, boots with VM | `/etc/systemd/system/chess-coach.service` |
 | env file | secrets and config | `/etc/chess-coach/env` |
 | WireGuard (on router, run by the Proxmox owner) | private access from your devices, no public ports | router |
@@ -164,7 +164,7 @@ sudo -iu chess bash -c 'cd /opt/chess-coach/app && set -a && source /etc/chess-c
 
 ## Known limits
 
-- Stockfish from Ubuntu apt is version 16; development used 19. Fine for coaching. For the newest binary, download from stockfishchess.org and point `STOCKFISH_PATH` at it.
+- Stockfish 19 comes from the official release, not from apt (Ubuntu's package is version 16). The setup script downloads it, checks its SHA-256 and installs it at `/opt/stockfish/19/stockfish`. For another version, install it beside this one and point `STOCKFISH_PATH` at it.
 - PostgreSQL from Ubuntu apt is version 16; development used 18. Prisma migrations run on both.
 - Maia opponent is off (`MAIA_PATH` empty) until an x86_64 Linux binary is placed on the VM.
 - Rate limiting counts requests by client IP. Inside the VPN all requests come from a few addresses; treat limits as best effort.

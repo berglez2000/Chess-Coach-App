@@ -1,6 +1,6 @@
 import { requireApiUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
-import { createStockfish } from "@/lib/engine/stockfish";
+import { createStockfishSession } from "@/lib/engine/stockfish";
 import { generatePuzzles } from "@/lib/puzzles/generate";
 import { PUZZLE_POLICY } from "@/lib/puzzles/policy";
 import { createPuzzleRepository, puzzleSummary, PUZZLE_FAILURE } from "@/lib/puzzles/repository";
@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const db = getDb();
-    const outcome = await generatePuzzles(id, createPuzzleRepository(db, user.id), () => createStockfish({
+    const outcome = await generatePuzzles(id, createPuzzleRepository(db, user.id), () => createStockfishSession({
       path: process.env.STOCKFISH_PATH ?? "", depth: PUZZLE_POLICY.depth,
       timeoutMs: PUZZLE_POLICY.timeoutMs, multiPv: PUZZLE_POLICY.multiPv,
     }));

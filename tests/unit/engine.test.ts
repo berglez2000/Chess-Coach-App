@@ -4,13 +4,13 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { afterEach, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { createMaia } from "@/lib/engine/maia";
-import { createStockfish, createStockfishSession } from "@/lib/engine/stockfish";
+import { createStockfish, createStockfishPool, createStockfishSession } from "@/lib/engine/stockfish";
 import { parseInfo, parseBestMove } from "@/lib/engine/protocol";
 import { readEngineConfig } from "@/lib/engine/config";
 
 const fen = new Chess().fen();
 const config = { path: "/test/stockfish", depth: 12, timeoutMs: 100 };
-function processFixture(output = "info depth 12 score cp 30 pv e2e4 e7e5\nbestmove e2e4\n", options: { hang?: boolean; noQuit?: boolean; noInit?: boolean; exit?: boolean } = {}) {
+function processFixture(output = "info depth 12 score cp 30 pv e2e4 e7e5\nbestmove e2e4\n", options: { hang?: boolean; noQuit?: boolean; noInit?: boolean; exit?: boolean; stoppable?: boolean } = {}) {
   const child = new EventEmitter() as ChildProcessWithoutNullStreams;
   const stdout = new PassThrough();
   const stderr = new PassThrough();
@@ -26,6 +26,7 @@ function processFixture(output = "info depth 12 score cp 30 pv e2e4 e7e5\nbestmo
         // All protocol output is deliberately fragmented.
         for (const character of output) stdout.write(character);
       }
+      if (command === "stop" && options.stoppable) stdout.write("bestmove e2e4\n");
       if (command === "quit" && !options.noQuit) close();
     });
     done();
@@ -37,7 +38,7 @@ afterEach(() => vi.useRealTimers());
 it("handles fragmented protocol, returns cp/PV and closes all streams/listeners", async () => {
   const fixture = processFixture();
   expect(await createStockfish(config, fixture.start).analyze(fen)).toEqual({ perspective: "WHITE", bestMove: "e2e4", evaluation: { depth: 12, score: { kind: "cp", value: 30, bound: "exact" }, pv: ["e2e4", "e7e5"] } });
-  expect(fixture.commands).toEqual(["uci", "setoption name Threads value 1", "setoption name Hash value 16", "setoption name MultiPV value 1", "ucinewgame", "isready", `position fen ${fen}`, "go depth 12", "stop", "quit"]);
+  expect(fixture.commands).toEqual(["uci", "setoption name Threads value 1", "setoption name Hash value 16", "setoption name MultiPV value 1", "setoption name Skill Level value 20", "ucinewgame", "isready", `position fen ${fen}`, "go depth 12", "stop", "quit"]);
   expect(fixture.child.stdout.destroyed).toBe(true);
   expect(fixture.child.stdin.destroyed).toBe(true);
   expect(fixture.child.listenerCount("close")).toBe(0);
@@ -233,7 +234,7 @@ it("keeps one process for a session, starts every position from a new game and c
   expect(first).toEqual(second);
   expect(first).toMatchObject({ bestMove: "e2e4", evaluation: { depth: 12 } });
   expect(fixture.start).toHaveBeenCalledTimes(1);
-  expect(fixture.commands).toEqual(["uci", "setoption name Threads value 1", "setoption name Hash value 16", "setoption name MultiPV value 1",
+  expect(fixture.commands).toEqual(["uci", "setoption name Threads value 1", "setoption name Hash value 16", "setoption name MultiPV value 1", "setoption name Skill Level value 20",
     "ucinewgame", "isready", `position fen ${fen}`, "go depth 12", "ucinewgame", "isready", `position fen ${fen}`, "go depth 12"]);
   expect(fixture.child.stdout.destroyed).toBe(false);
   await session.close();
@@ -268,6 +269,70 @@ it("ends a running session search on close and validates positions without a pro
   await assertion;
   expect(fixture.commands).toContain("quit");
   expect(fixture.child.stdout.destroyed).toBe(true);
+});
+it("keeps a pooled process between requests and sends only the options that changed", async () => {
+  const fixture = processFixture();
+  const pool = createStockfishPool(fixture.start);
+  expect(await pool.engine(config).analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  expect(fixture.commands.slice(-2)).toEqual([`position fen ${fen}`, "go depth 12"]);
+  expect(fixture.child.stdout.destroyed).toBe(false);
+  const sent = fixture.commands.length;
+  expect(await pool.engine({ ...config, skillLevel: 5, moveTimeMs: 50 }).analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  expect(fixture.commands.slice(sent)).toEqual(["setoption name Skill Level value 5", "ucinewgame", "isready", `position fen ${fen}`, "go movetime 50"]);
+  expect(fixture.start).toHaveBeenCalledTimes(1);
+  await pool.close();
+  expect(fixture.commands.slice(-2)).toEqual(["stop", "quit"]);
+  expect(fixture.child.stdout.destroyed).toBe(true);
+});
+it("stops a cancelled pooled search and keeps its process for the next request", async () => {
+  const behaviour = { hang: true, stoppable: true };
+  const fixture = processFixture(undefined, behaviour);
+  const pool = createStockfishPool(fixture.start);
+  const controller = new AbortController();
+  const assertion = expect(pool.engine(config).analyze(fen, { signal: controller.signal })).rejects.toHaveProperty("code", "CANCELLED");
+  await vi.waitFor(() => expect(fixture.commands).toContain("go depth 12"));
+  controller.abort(); await assertion;
+  expect(fixture.commands).toContain("stop");
+  expect(fixture.commands).not.toContain("quit");
+  behaviour.hang = false;
+  expect(await pool.engine(config).analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  expect(fixture.start).toHaveBeenCalledTimes(1);
+  await pool.close();
+});
+it("ends a pooled process that ignores stop, fails or stays idle, and starts another", async () => {
+  vi.useFakeTimers();
+  const fixtures = [processFixture("", { hang: true }), processFixture("bestmove e2e5\n"), processFixture(), processFixture()];
+  const start = vi.fn(() => fixtures[start.mock.calls.length - 1].child);
+  const pool = createStockfishPool(start, 60_000);
+  const controller = new AbortController();
+  const cancelled = expect(pool.engine(config).analyze(fen, { signal: controller.signal })).rejects.toHaveProperty("code", "CANCELLED");
+  await vi.advanceTimersByTimeAsync(10);
+  controller.abort();
+  await vi.advanceTimersByTimeAsync(1000);
+  await cancelled;
+  expect(fixtures[0].child.stdout.destroyed).toBe(true);
+  await expect(pool.engine(config).analyze(fen)).rejects.toHaveProperty("code", "PROTOCOL");
+  expect(fixtures[1].child.stdout.destroyed).toBe(true);
+  expect(await pool.engine(config).analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  await vi.advanceTimersByTimeAsync(59_000);
+  expect(fixtures[2].child.stdout.destroyed).toBe(false);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(fixtures[2].commands).toContain("quit");
+  expect(fixtures[2].child.stdout.destroyed).toBe(true);
+  expect(await pool.engine(config).analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  expect(start).toHaveBeenCalledTimes(4);
+  await pool.close();
+  expect(vi.getTimerCount()).toBe(0);
+});
+it("gives concurrent pooled requests their own processes and keeps at most two idle", async () => {
+  const fixtures = [processFixture(), processFixture(), processFixture()];
+  const start = vi.fn(() => fixtures[start.mock.calls.length - 1].child);
+  const pool = createStockfishPool(start);
+  await Promise.all(fixtures.map(() => pool.engine(config).analyze(fen)));
+  expect(start).toHaveBeenCalledTimes(3);
+  await vi.waitFor(() => expect(fixtures.filter(fixture => fixture.child.stdout.destroyed)).toHaveLength(1));
+  await pool.close();
+  expect(fixtures.every(fixture => fixture.child.stdout.destroyed)).toBe(true);
 });
 
 it("runs Maia with rating, history and sampling while discarding compatibility scores", async () => {

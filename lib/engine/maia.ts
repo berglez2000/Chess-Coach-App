@@ -12,7 +12,7 @@ export function createMaia(path: string, rating: number, start?: StartProcess): 
     name: "Maia", initializationMs: 60000, ignoreEvaluation: true,
     // Fresh seeds matter because each reply starts an isolated engine process.
     args: ["--use-uci-history", "--local-files-only", "--device", "cpu", "--seed", String(randomInt(2147483647))],
-    options: [`setoption name Elo value ${rating}`, "setoption name Temperature value 1", "setoption name TopP value 1", "setoption name MultiPV value 1"],
+    options: { Elo: rating, Temperature: 1, TopP: 1, MultiPV: 1 },
     go: "go nodes 1",
   }, start);
 }

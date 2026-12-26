@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION } from "chess.js";
 import { beforeEach, expect, it, vi } from "vitest";
 const { auth, analyze, create } = vi.hoisted(() => ({ auth: vi.fn(), analyze: vi.fn(), create: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireApiUser: auth }));
-vi.mock("@/lib/engine/stockfish", () => ({ createStockfish: create }));
+vi.mock("@/lib/engine/stockfish", () => ({ createWarmStockfish: create }));
 import { POST } from "@/app/api/analysis/route";
 import { EngineError } from "@/lib/engine/error";
 const body = { startFen: DEFAULT_POSITION, moves: [], preset: "quick" };

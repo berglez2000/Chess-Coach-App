@@ -25,11 +25,13 @@ export async function generatePuzzles(id: string, repository: PuzzleRepository, 
     const puzzles: ValidatedPuzzle[] = [];
     if (candidates.length) {
       const engine = engineFactory();
-      for (const candidate of candidates) {
-        await repository.renew?.(id);
-        const puzzle = validatePuzzle(candidate, await engine.analyze(candidate.fenBefore));
-        if (puzzle) puzzles.push(await extendPuzzle(puzzle, engine, async () => { await repository.renew?.(id); }));
-      }
+      try {
+        for (const candidate of candidates) {
+          await repository.renew?.(id);
+          const puzzle = validatePuzzle(candidate, await engine.analyze(candidate.fenBefore));
+          if (puzzle) puzzles.push(await extendPuzzle(puzzle, engine, async () => { await repository.renew?.(id); }));
+        }
+      } finally { await engine.close?.(); }
     }
     await repository.complete(id, puzzles, candidates.length);
     return { status: "COMPLETED" as const };

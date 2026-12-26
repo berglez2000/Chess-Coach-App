@@ -2,7 +2,7 @@ import { DEFAULT_POSITION } from "chess.js";
 import { beforeEach, expect, it, vi } from "vitest";
 const { auth, analyze, create, maia } = vi.hoisted(() => ({ auth: vi.fn(), analyze: vi.fn(), create: vi.fn(), maia: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireApiUser: auth }));
-vi.mock("@/lib/engine/stockfish", () => ({ createStockfish: create }));
+vi.mock("@/lib/engine/stockfish", () => ({ createWarmStockfish: create }));
 vi.mock("@/lib/engine/maia", () => ({ createMaia: maia }));
 import { POST } from "@/app/api/play/route";
 import { DIFFICULTIES } from "@/lib/play/contract";

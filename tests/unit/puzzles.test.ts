@@ -89,6 +89,12 @@ describe("generation", () => {
     expect(repo.fail).toHaveBeenCalledWith("game"); expect(repo.complete).not.toHaveBeenCalled();
     expect(await generatePuzzles("game", repo, fixtureEngine)).toHaveProperty("status", "COMPLETED");
   });
+  it("closes the engine after generation and after a failure", async () => {
+    const close = vi.fn(async () => {});
+    expect(await generatePuzzles("game", repository(), () => ({ ...fixtureEngine(), close }))).toEqual({ status: "COMPLETED" });
+    expect(await generatePuzzles("game", repository(), () => ({ analyze: async () => { throw new Error("private"); }, close }))).toEqual({ status: "FAILED" });
+    expect(close).toHaveBeenCalledTimes(2);
+  });
   it("refuses missing games and games without saved analysis", async () => {
     const factory = vi.fn();
     expect(await generatePuzzles("game", repository({ load: async () => null }), factory)).toHaveProperty("status", "NOT_FOUND");

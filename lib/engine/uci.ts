@@ -9,7 +9,7 @@ export type StartProcess = (path: string, args?: string[]) => ChildProcessWithou
 const startProcess: StartProcess = (path, args = []) => spawn(path, args, { shell: false, stdio: "pipe" });
 
 export interface UciProfile {
-  name: string; args?: string[]; options: string[]; go: string; initializationMs: number; ignoreEvaluation?: boolean;
+  name: string; args?: string[]; options: Record<string, string | number>; go: string; initializationMs: number; ignoreEvaluation?: boolean;
 }
 
 function validPosition(fen: string, history: EngineSearchOptions["history"]): Chess {
@@ -80,12 +80,14 @@ function collectSearch(fen: string, board: Chess, settings: EngineConfig, profil
 }
 
 /** A running engine process. It searches one position at a time, and any failure shuts it down. */
-function openProcess(settings: EngineConfig, profile: UciProfile, start: StartProcess) {
+function openProcess(path: string, { name, args, initializationMs }: Pick<UciProfile, "name" | "args" | "initializationMs">, start: StartProcess) {
   let child: ChildProcessWithoutNullStreams;
-  try { child = start(settings.path, profile.args); }
-  catch { throw new EngineError("UNAVAILABLE", `Could not start ${profile.name}. Check its executable path and permissions.`); }
+  try { child = start(path, args); }
+  catch { throw new EngineError("UNAVAILABLE", `Could not start ${name}. Check its executable path and permissions.`); }
   let buffer = "";
   let initialized = false;
+  // Option values the engine already has; only changes are sent.
+  const applied = new Map<string, string | number>();
   let exited = false;
   let failure: EngineError | undefined;
   let ending: Promise<boolean> | undefined;
@@ -114,7 +116,7 @@ function openProcess(settings: EngineConfig, profile: UciProfile, start: StartPr
         child.stdin.off("error", processError);
         child.stdout.off("error", processError); child.stderr.off("error", processError);
         resolve(clean);
-        waiting?.reject(failure ?? new EngineError("EXITED", `${profile.name} exited before completing analysis.`));
+        waiting?.reject(failure ?? new EngineError("EXITED", `${name} exited before completing analysis.`));
       };
     });
     if (exited) shutDown(true);
@@ -126,23 +128,23 @@ function openProcess(settings: EngineConfig, profile: UciProfile, start: StartPr
     }
     return ending;
   };
-  const processError = () => { void end(new EngineError("UNAVAILABLE", `${profile.name} could not run. Check its executable path and permissions.`)); };
+  const processError = () => { void end(new EngineError("UNAVAILABLE", `${name} could not run. Check its executable path and permissions.`)); };
   const close = () => {
     exited = true;
     if (ending) shutDown(true);
-    else void end(new EngineError("EXITED", `${profile.name} exited before completing analysis.`));
+    else void end(new EngineError("EXITED", `${name} exited before completing analysis.`));
   };
   const data = (chunk: Buffer | string) => {
     if (ending) return;
     buffer += chunk.toString();
-    if (buffer.length > 1_000_000) { void end(new EngineError("PROTOCOL", `${profile.name} output exceeded the protocol limit.`)); return; }
+    if (buffer.length > 1_000_000) { void end(new EngineError("PROTOCOL", `${name} output exceeded the protocol limit.`)); return; }
     const lines = buffer.split("\n"); buffer = lines.pop()!;
     try { for (const text of lines) step?.line(text.trim()); }
-    catch (error) { void end(error instanceof EngineError ? error : new EngineError("PROTOCOL", `${profile.name} returned malformed output.`)); }
+    catch (error) { void end(error instanceof EngineError ? error : new EngineError("PROTOCOL", `${name} returned malformed output.`)); }
   };
   /** Sends commands and reads lines until one completes the exchange, within a time limit. */
   const exchange = <T>(limitMs: number, timeout: string, begin: () => void, line: (text: string, done: (value: T) => void) => void) => new Promise<T>((resolve, reject) => {
-    if (ending) { void ending.then(() => reject(failure ?? new EngineError("EXITED", `${profile.name} exited before completing analysis.`))); return; }
+    if (ending) { void ending.then(() => reject(failure ?? new EngineError("EXITED", `${name} exited before completing analysis.`))); return; }
     step = { reject, line: text => line(text, value => { step = undefined; clearTimeout(deadline); resolve(value); }) };
     deadline = setTimeout(() => { void end(new EngineError("TIMEOUT", timeout)); }, limitMs);
     begin();
@@ -154,25 +156,45 @@ function openProcess(settings: EngineConfig, profile: UciProfile, start: StartPr
   return {
     get ended() { return ending !== undefined; },
     end,
-    /** Every search starts from a new game, so an earlier search on this process cannot change the result. */
-    async search(fen: string, board: Chess, options: EngineSearchOptions): Promise<EngineResult> {
-      const abort = () => { void end(new EngineError("CANCELLED", "Analysis cancelled.")); };
+    /**
+     * Every search starts from a new game, so an earlier search on this process cannot change the result.
+     * With `reuse`, cancelling a search stops it and leaves the process running for the next one.
+     */
+    async search(fen: string, board: Chess, settings: EngineConfig, profile: UciProfile, options: EngineSearchOptions, reuse = false): Promise<EngineResult> {
+      let searching = false;
+      let cancelled = false;
+      const abort = () => {
+        if (!reuse || !searching) { void end(new EngineError("CANCELLED", "Analysis cancelled.")); return; }
+        cancelled = true;
+        clearTimeout(deadline);
+        deadline = setTimeout(() => { void end(new EngineError("CANCELLED", "Analysis cancelled.")); }, 1000);
+        send("stop");
+      };
       options.signal?.addEventListener("abort", abort, { once: true });
       try {
         if (options.signal?.aborted) abort();
-        const newGame = () => { send("ucinewgame"); send("isready"); };
-        await exchange<void>(profile.initializationMs, `${profile.name} initialization timed out.`, () => { if (initialized) newGame(); else send("uci"); }, (text, done) => {
-          if (!initialized && text === "uciok") {
-            initialized = true;
-            for (const option of profile.options) send(option);
-            newGame();
-          } else if (initialized && text === "readyok") done();
+        const prepare = () => {
+          for (const [option, value] of Object.entries(profile.options)) {
+            if (applied.get(option) === value) continue;
+            applied.set(option, value); send(`setoption name ${option} value ${value}`);
+          }
+          send("ucinewgame"); send("isready");
+        };
+        await exchange<void>(initializationMs, `${name} initialization timed out.`, () => { if (initialized) prepare(); else send("uci"); }, (text, done) => {
+          if (!initialized && text === "uciok") { initialized = true; prepare(); }
+          else if (initialized && text === "readyok") done();
         });
         const collected = collectSearch(fen, board, settings, profile, options.onProgress);
-        return await exchange<EngineResult>(settings.timeoutMs, `${profile.name} analysis timed out. Try a lower search limit.`, () => {
+        const result = await exchange<EngineResult | null>(settings.timeoutMs, `${name} analysis timed out. Try a lower search limit.`, () => {
+          searching = true;
           send(options.history ? `position fen ${options.history.startFen} moves ${options.history.moves.join(" ")}` : `position fen ${fen}`);
           send(profile.go);
-        }, (text, done) => { if (text.startsWith("bestmove")) done(collected.best(text)); else collected.info(text); });
+        }, (text, done) => {
+          if (text.startsWith("bestmove")) { searching = false; done(cancelled ? null : collected.best(text)); }
+          else if (!cancelled) collected.info(text);
+        });
+        if (!result) throw new EngineError("CANCELLED", "Analysis cancelled.");
+        return result;
       } finally { options.signal?.removeEventListener("abort", abort); }
     },
   };
@@ -185,8 +207,8 @@ export function createUciEngine(config: EngineConfig, profile: UciProfile, start
     async analyze(fen, options = {}) {
       const board = validPosition(fen, options.history);
       if (options.signal?.aborted) throw new EngineError("CANCELLED", "Analysis cancelled.");
-      const engine = openProcess(settings, profile, start);
-      const result = await engine.search(fen, board, options);
+      const engine = openProcess(settings.path, profile, start);
+      const result = await engine.search(fen, board, settings, profile, options);
       if (!await engine.end()) throw new EngineError("EXITED", `${profile.name} did not shut down cleanly.`);
       return result;
     },
@@ -207,8 +229,8 @@ export function createUciSession(config: EngineConfig, profile: UciProfile, star
       const board = validPosition(fen, options.history);
       const result = queue.then(() => {
         if (closed || options.signal?.aborted) throw new EngineError("CANCELLED", "Analysis cancelled.");
-        if (!engine || engine.ended) engine = openProcess(settings, profile, start);
-        return engine.search(fen, board, options);
+        if (!engine || engine.ended) engine = openProcess(settings.path, profile, start);
+        return engine.search(fen, board, settings, profile, options);
       });
       queue = result.catch(() => {});
       return result;
@@ -217,5 +239,46 @@ export function createUciSession(config: EngineConfig, profile: UciProfile, star
       closed = true;
       await engine?.end(new EngineError("CANCELLED", "Analysis cancelled."));
     },
+  };
+}
+
+/**
+ * Engine processes kept running between requests, so a request does not wait for the engine to start.
+ * A search borrows an idle process or starts one, and hands it back afterwards. A process idle for too long is closed.
+ */
+export function createUciPool(start: StartProcess = startProcess, idleMs = 600_000, size = 2) {
+  let idle: { path: string; engine: ReturnType<typeof openProcess>; timer: ReturnType<typeof setTimeout> }[] = [];
+  const retire = (entry: typeof idle[number]) => {
+    clearTimeout(entry.timer);
+    idle = idle.filter(other => other !== entry);
+    return entry.engine.end();
+  };
+  return {
+    engine(config: EngineConfig, profile: UciProfile): ChessEngine {
+      const settings = validateEngineConfig(config);
+      return {
+        async analyze(fen, options = {}) {
+          const board = validPosition(fen, options.history);
+          if (options.signal?.aborted) throw new EngineError("CANCELLED", "Analysis cancelled.");
+          for (const entry of idle) if (entry.engine.ended) void retire(entry);
+          // The most recently used process first, so a spare one can reach its idle limit.
+          const waiting = idle.findLast(entry => entry.path === settings.path);
+          if (waiting) { clearTimeout(waiting.timer); idle = idle.filter(entry => entry !== waiting); }
+          const engine = waiting?.engine ?? openProcess(settings.path, profile, start);
+          try { return await engine.search(fen, board, settings, profile, options, true); }
+          finally {
+            if (!engine.ended) {
+              const entry = { path: settings.path, engine, timer: setTimeout(() => { void retire(entry); }, idleMs) };
+              // An idle engine must not keep a script or a stopping server alive.
+              entry.timer.unref?.();
+              idle.push(entry);
+              if (idle.length > size) void retire(idle[0]);
+            }
+          }
+        },
+      };
+    },
+    /** Closes the idle processes. */
+    async close() { await Promise.all(idle.map(retire)); },
   };
 }

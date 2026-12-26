@@ -1,5 +1,5 @@
 import { requireApiUser } from "@/lib/auth/session";
-import { createStockfish } from "@/lib/engine/stockfish";
+import { createWarmStockfish } from "@/lib/engine/stockfish";
 import { EngineError } from "@/lib/engine/error";
 import { acquireAnalysis } from "@/lib/position-analysis/capacity";
 import { positionResult, readAnalysisRequest, SEARCH_PRESETS, terminalResult, type AnalysisEvent } from "@/lib/position-analysis/contract";
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       const encoder = new TextEncoder(); let lastUpdate = 0;
       const emit = (event: AnalysisEvent) => { if (!controller.signal.aborted) output.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
       try {
-        const engine = createStockfish({ path: process.env.STOCKFISH_PATH ?? "", depth: 30,
+        const engine = createWarmStockfish({ path: process.env.STOCKFISH_PATH ?? "", depth: 30,
           moveTimeMs: SEARCH_PRESETS[input.preset].milliseconds, timeoutMs: SEARCH_PRESETS[input.preset].milliseconds + 5000, multiPv: 3 });
         const result = await engine.analyze(input.board.fen(), { signal: controller.signal, history: { startFen: input.startFen, moves: input.moves }, onProgress(result) {
           if (!result.variations?.length || Date.now() - lastUpdate < 100) return;

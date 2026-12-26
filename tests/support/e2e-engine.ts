@@ -24,3 +24,4 @@ export function createStockfish(config?: EngineConfig): ChessEngine {
 export function createStockfishSession(config?: EngineConfig): EngineSession {
   return { ...createStockfish(config), async close() {} };
 }
+export const createWarmStockfish = createStockfish;

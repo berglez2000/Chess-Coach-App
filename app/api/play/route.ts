@@ -1,5 +1,5 @@
 import { requireApiUser } from "@/lib/auth/session";
-import { createStockfish } from "@/lib/engine/stockfish";
+import { createWarmStockfish } from "@/lib/engine/stockfish";
 import { createMaia } from "@/lib/engine/maia";
 import { acquireAnalysis } from "@/lib/position-analysis/capacity";
 import { DIFFICULTIES, MAIA_RATINGS, readPlayRequest } from "@/lib/play/contract";
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (!release) return failure("An engine search is running. Stop analysis or wait, then retry.", 429);
   try {
     const settings = DIFFICULTIES[input.difficulty];
-    const engine = input.opponent === "maia" ? createMaia(process.env.MAIA_PATH ?? "", MAIA_RATINGS[input.difficulty]) : createStockfish({ path: process.env.STOCKFISH_PATH ?? "", depth: 30, timeoutMs: settings.milliseconds + 5000, moveTimeMs: settings.milliseconds, skillLevel: settings.skillLevel });
+    const engine = input.opponent === "maia" ? createMaia(process.env.MAIA_PATH ?? "", MAIA_RATINGS[input.difficulty]) : createWarmStockfish({ path: process.env.STOCKFISH_PATH ?? "", depth: 30, timeoutMs: settings.milliseconds + 5000, moveTimeMs: settings.milliseconds, skillLevel: settings.skillLevel });
     const result = await engine.analyze(input.board.fen(), { signal: request.signal, history: { startFen: input.startFen, moves: input.moves } });
     return Response.json({ move: result.bestMove, fen: input.board.fen() }, { headers });
   } catch { return failure(input.opponent === "maia" ? "Maia could not reply. Check MAIA_PATH and pre-download its model, then retry." : "Stockfish could not reply. Check the engine configuration and retry.", 503); }

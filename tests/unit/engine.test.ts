@@ -6,7 +6,7 @@ import { Chess } from "chess.js";
 import { createMaia } from "@/lib/engine/maia";
 import { createStockfish, createStockfishPool, createStockfishSession } from "@/lib/engine/stockfish";
 import { parseInfo, parseBestMove } from "@/lib/engine/protocol";
-import { readEngineConfig } from "@/lib/engine/config";
+import { readEngineConfig, readSearchResources } from "@/lib/engine/config";
 
 const fen = new Chess().fen();
 const config = { path: "/test/stockfish", depth: 12, timeoutMs: 100 };
@@ -333,6 +333,44 @@ it("gives concurrent pooled requests their own processes and keeps at most two i
   await vi.waitFor(() => expect(fixtures.filter(fixture => fixture.child.stdout.destroyed)).toHaveLength(1));
   await pool.close();
   expect(fixtures.every(fixture => fixture.child.stdout.destroyed)).toBe(true);
+});
+it("gives a lone pooled search every configured thread and settles two at half each", async () => {
+  const behaviour = { hang: true, stoppable: true };
+  const fixtures = [processFixture(undefined, behaviour), processFixture(undefined, behaviour)];
+  const start = vi.fn(() => fixtures[start.mock.calls.length - 1].child);
+  const pool = createStockfishPool(start, undefined, { threads: 4, hashMb: 256 });
+  const threads = (fixture: typeof fixtures[number]) => fixture.commands.filter(command => command.startsWith("setoption name Threads")).map(command => Number(command.split(" ").at(-1)));
+  // Starts a search that runs until it is stopped; stopping hands its process back to the pool.
+  const search = async (fixture: typeof fixtures[number]) => {
+    const controller = new AbortController(), searched = fixture.commands.filter(command => command === "go depth 12").length;
+    const cancelled = expect(pool.engine({ ...config, timeoutMs: 5000 }).analyze(fen, { signal: controller.signal })).rejects.toHaveProperty("code", "CANCELLED");
+    await vi.waitFor(() => expect(fixture.commands.filter(command => command === "go depth 12")).toHaveLength(searched + 1));
+    return async () => { controller.abort(); await cancelled; };
+  };
+  const stopFirst = await search(fixtures[0]);
+  expect(fixtures[0].commands).toContain("setoption name Hash value 256");
+  // Every thread is taken, so the second search starts with one.
+  const stopSecond = await search(fixtures[1]);
+  expect([threads(fixtures[0]), threads(fixtures[1])]).toEqual([[4], [1]]);
+  await stopFirst();
+  const stopThird = await search(fixtures[0]);
+  await stopSecond();
+  const stopFourth = await search(fixtures[1]);
+  expect([threads(fixtures[0]), threads(fixtures[1])]).toEqual([[4, 2], [1, 2]]);
+  await stopThird(); await stopFourth();
+  behaviour.hang = false;
+  await pool.engine(config).analyze(fen);
+  expect(threads(fixtures[1])).toEqual([1, 2, 4]);
+  expect(start).toHaveBeenCalledTimes(2);
+  await pool.close();
+});
+it("reads threads and hash for the analysis board and play, one thread and 16 MB unless set", () => {
+  expect(readSearchResources({})).toEqual({ threads: 1, hashMb: 16 });
+  expect(readSearchResources({ STOCKFISH_THREADS: "", STOCKFISH_HASH_MB: "" })).toEqual({ threads: 1, hashMb: 16 });
+  expect(readSearchResources({ STOCKFISH_THREADS: "4", STOCKFISH_HASH_MB: "256" })).toEqual({ threads: 4, hashMb: 256 });
+  for (const env of [{ STOCKFISH_THREADS: "0" }, { STOCKFISH_THREADS: "65" }, { STOCKFISH_THREADS: "2.5" }, { STOCKFISH_HASH_MB: "0" }, { STOCKFISH_HASH_MB: "4097" }, { STOCKFISH_HASH_MB: "big" }]) {
+    expect(() => readSearchResources(env)).toThrow("must be an integer");
+  }
 });
 
 it("runs Maia with rating, history and sampling while discarding compatibility scores", async () => {

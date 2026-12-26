@@ -21,17 +21,18 @@ No target is set yet. Set one after SF-04, when we know what the host CPU can re
 
 - **Production runs Stockfish 19** since SF-08, at `/opt/stockfish/19/stockfish`. It selects its `x86-64-avxvnni` code path on this CPU.
 - **Stockfish 16 is still installed** from apt (`/usr/games/stockfish`, a plain SSE2 build). To go back, restore `/etc/chess-coach/env.before-stockfish-19` over `/etc/chess-coach/env` and restart the service.
-- **The app searches with 1 thread and 16 MB hash**, hardcoded in `lib/engine/stockfish.ts`.
+- **Reviews and puzzle generation search with 1 thread and 16 MB hash**, fixed so their results can be reproduced.
+- **The analysis board and play take their threads and hash from `STOCKFISH_THREADS` and `STOCKFISH_HASH_MB`** since SF-09. That code is not deployed yet, and production sets neither, so every search there still uses 1 thread and 16 MB.
 - **A game review uses one engine process for the whole game** since SF-07 (`createStockfishSession` in `lib/engine/stockfish.ts`). It analyses positions one at a time at depth 12 (`lib/analysis/orchestrate.ts`).
 - **The analysis board and play search on a process kept running between requests** since SF-11 (`createWarmStockfish`). The lines shown on the review board come from the analysis board's route, so they gain too. At most two idle processes are kept, each for 10 minutes after its last search. The first request after that, or after a restart, still waits for the engine to start.
 - **Puzzle generation uses one process per game**, like a review.
-- **The VM cores are slower than expected.** Stockfish 19 on one thread reaches 264k nodes per second on the VM and 768k on the development Mac (Apple M3). All four VM cores give the same speed. The cause is not yet known (SF-04).
+- **The VM cores are slower than expected.** Stockfish 19 on one thread reaches 264k nodes per second on the VM and 768k on the development Mac (Apple M3). All four VM cores give the same speed. The host's board holds the CPU at 800 MHz with a throttle signal (PROCHOT), where a performance core could reach 4.8–4.9 GHz. Why the board does that is not yet known; the power adapter is the main suspect (SF-04). Efficiency cores, the CPU governor, turbo being off, other VMs, heat and the configured power limits are ruled out.
 
 ### Machines
 
 | | Production VM | Proxmox host | Development Mac |
 |---|---|---|---|
-| CPU | 4 cores, type `host` since 2026-12-25 | Intel i7-13700T: 8 performance cores (16 threads) + 8 efficiency cores | Apple M3: 4 performance + 4 efficiency cores |
+| CPU | 4 cores, type `host` since 2026-12-25, pinned to host CPUs 0, 2, 4 and 6 (VM 103) | Dell OptiPlex Micro 7010, Intel i7-13700T: 8 performance cores (CPUs 0–15, two per core) + 8 efficiency cores (CPUs 16–23); governor `performance` | Apple M3: 4 performance + 4 efficiency cores |
 | Memory | 6 GB, about 5 GB free | — | — |
 | System | Ubuntu 24.04.5, kernel 6.8 | Proxmox VE 9.3.1, kernel 7.0.14 | macOS |
 | Stockfish | 19 (active), 16 (installed) | — | 19 (Homebrew) |
@@ -75,8 +76,13 @@ Requests, `npm run bench:requests`: time until the analysis board has its first 
 | 2026-12-26 | Mac, Stockfish 19 | 0.12–0.40 s | under 0.005 s | 0.38 s | 0.26 s |
 | 2026-12-26 | VM, Stockfish 16, after deploying SF-11 | 0.598–0.648 s | 0.007–0.008 s | 0.898–0.910 s | 0.268–0.270 s |
 | 2026-12-26 | VM, Stockfish 19, active after SF-08 | 1.544–1.582 s | 0.018–0.019 s | 1.801–1.830 s | 0.272–0.277 s |
+| 2026-12-26 | Mac, Stockfish 19, after SF-09, kept process with 1 thread and 16 MB | 0.134–0.138 s | 0.004 s | 0.412–0.426 s | 0.255–0.256 s |
+| 2026-12-26 | Mac, Stockfish 19, after SF-09, kept process with 4 threads and 256 MB | 0.133–0.137 s | 0.007–0.008 s | 0.389–0.412 s | 0.257–0.258 s |
+| 2026-12-26 | Mac, Stockfish 19, after SF-09, kept process with 4 threads and 64 MB | 0.135–0.143 s | 0.005 s | 0.415–0.417 s | 0.255–0.257 s |
 
 In the 1 second search on the VM, Stockfish 16 reached depth 12 and Stockfish 19 depth 14 (one-off measurement, 2026-12-26).
+
+In the 1 second search with 3 lines on the Mac, Stockfish 19 reached depth 16 with 1 thread and 16 MB and depth 18 with 4 threads and 256 MB, in 3 runs each; the engine used 4.2 s and 16.3 s of CPU time over four such searches (one-off measurement, 2026-12-26).
 
 Where Stockfish 19's start-up goes on the VM (2026-12-26, `strace`): it takes 1.5 s even when the only command is `quit`. About 1.0 s passes inside the process before it opens its first file, and about 0.34 s goes to filling a 115 MB in-memory copy of the network. With another Stockfish 19 process alive, start-up drops to 1.13–1.16 s. Stockfish 16 starts in 0.58 s.
 
@@ -99,40 +105,56 @@ Status is one of TODO, IN PROGRESS, BLOCKED or DONE. Change one thing at a time 
 
 | ID | Task | Status | Expected gain |
 |---|---|---|---|
-| SF-04 | Find out why the VM cores are slow | BLOCKED: needs output from the Proxmox host | Possibly 2× or more on everything. Estimate. |
+| SF-04 | Find out why the VM cores are slow | BLOCKED: the host's board holds the CPU at 800 MHz with a throttle signal; needs a check of the power adapter at the machine | Possibly 2× or more on everything. Estimate. |
 | SF-05 | Give the VM more cores (for example 8, pinned to performance cores) | TODO, after SF-04 | More threads for timed searches and more parallel review positions |
 | SF-06 | Try huge pages for the VM's memory | TODO, low priority | A few percent with a large hash. Estimate. |
 
-SF-04 needs this from the Proxmox host shell:
+SF-04, checked on the Proxmox host on 2026-12-26 (VM 103):
 
-```
-qm config <vmid> | grep -E '^(cpu|cores|sockets|affinity)'
-lscpu -e=CPU,CORE,MAXMHZ,MHZ
-cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
-```
+- The VM is pinned to host CPUs 0, 2, 4 and 6: four different performance cores, one thread of each. It is not on efficiency cores.
+- The governor is `performance`.
+- Every host CPU read 800 MHz with no benchmark running.
+- Turbo is on (`no_turbo` is 0) and the allowed maximum of a performance core is 4.9 GHz.
+- A performance core the VM does not use (CPU 8) still read 800 MHz after 10 s of a busy loop. 800 MHz is the lowest clock, so the host is held down by something other than these settings.
+- VM 103 is the only running VM (VM 100 is stopped), so no other VM competes for the cores.
 
-Things to check with it:
+The VM's speed, about a third of the Mac's, is higher than a constant 800 MHz would suggest, so the clock may not sit at the floor all the time. Estimate.
 
-- Is the VM pinned to performance cores (`affinity`), or could it be sitting on efficiency cores?
-- Is the CPU governor `powersave`, holding the clock low?
-- The i7-13700T is a 35 W part. Does the BIOS power limit throttle it under load?
-- Are other VMs on the host using the same cores?
+Third check, same day: the host is a Dell OptiPlex Micro 7010. The package temperature was 51 °C, all thermal throttle counters were 0, the power limits are 35 W long-term and 106 W short-term, and the kernel log has no throttling messages. Heat and the configured power limits are ruled out.
+
+Fourth check, same day (`linux-cpupower` was installed on the host for `turbostat`):
+
+- `turbostat --cpu 8` around a 10 s busy loop: the core was 99.75% busy at 800 MHz and the whole CPU drew 8.4 W, far below the 35 W limit.
+- Registers `0x19c` and `0x1b1` read `0x8836000c` and `0x8831000c`: the PROCHOT throttle signal is active (bit 2) while the CPU's own over-temperature bits (0 and 1) are clear, at about 50 °C.
+- Register `0x1fc` read `0x2c005f`: bit 0 is set, so the CPU obeys a PROCHOT signal that comes from the board.
+
+Finding: the board tells the CPU to throttle and the CPU drops to its lowest clock. It is not heat, not a power limit and not a Linux or Proxmox setting. Why the board does it is not yet known.
+
+Still needed, at the machine:
+
+- The power adapter: is it an original Dell one, and does the wattage on its label match Dell's specification for this model? Dell machines throttle like this when the adapter is too weak or not recognised.
+- With a screen attached: does the machine show an adapter warning when it powers on?
+- If the adapter is right: reseat the plug, try another Dell adapter, update the BIOS.
+
+Not a fix: clearing bit 0 of `0x1fc` makes the CPU ignore the signal until the next restart. With an adapter that is too weak the machine could then draw more than the adapter supplies and switch off. Decide only once the adapter's wattage is known.
+
+After the cause is fixed, rerun all benchmarks, add a row to the measurement log and set the target.
 
 ### Application
 
 | ID | Task | Status | Expected gain |
 |---|---|---|---|
-| SF-09 | Make threads and hash configurable per use | TODO | Analysis board and play: 3.8× the nodes per second with 4 threads. Measured. |
+| SF-09 | Make threads and hash configurable per use | IN PROGRESS: code written and tested on the Mac 2026-12-26; not deployed, and the server's values are not yet chosen or measured | Analysis board and play: 3.8× the nodes per second with 4 threads. Measured. |
 | SF-10 | Analyse several review positions at once | TODO, after SF-07 | Review time divided by roughly the number of cores. Estimate. |
-| SF-12 | Limit total engine threads across users | TODO, with SF-09 | No speed gain; stops two users from halving each other's speed unpredictably |
+| SF-12 | Limit total engine threads across users | IN PROGRESS: written with SF-09, not deployed | No speed gain; stops two users from halving each other's speed unpredictably |
 
 Notes per task:
 
 - **SF-07.** `createUciSession` in `lib/engine/uci.ts` keeps one process and sends `ucinewgame` before every position. That clears the hash table, which is why the results equal those of isolated processes. `analyzeGame` closes the session when the review ends or fails. `createUciEngine` still gives one process per call and shares the same process code.
 - **SF-08.** Waited for SF-11, because a request that starts its own process answers about 0.9 s later with Stockfish 19 (first lines after 1.55 s instead of 0.60 s). That cost remains for the first request after 10 idle minutes or a restart, for Maia's replies (not affected, different engine) and for `scripts/import-tactics-for-champions.ts`. Stockfish 19 exits on a position where the king can be captured or with too many pieces; the app reports that as an ordinary engine failure, a kept process is replaced, and the analysis route rejects such positions before the engine sees them. Before the switch the request benchmark ran with Stockfish 19 under the service's sandbox settings (`systemd-run` with `PrivateTmp`, `ProtectSystem=full`, `ProtectHome=read-only`). `deploy/01-server-setup.sh` now installs Stockfish 19 from the official `sf_19` release with a SHA-256 check and no longer installs the apt package; the install step was run in a temporary folder on the VM and produced a binary identical to the installed one.
 - **SF-11.** `createUciPool` in `lib/engine/uci.ts` lends a running process to each search and takes it back afterwards. Every search still starts with `ucinewgame`, so one request cannot affect the next. Options are sent only when they differ from the process's last search (lines, skill level). A cancelled search gets `stop` and its process stays; a process that does not answer within 1 s, fails or times out is ended and replaced. The pool lives in the server process (`globalThis`), which works because `next start` serves all requests from one process.
-- **SF-12.** `lib/position-analysis/capacity.ts` already allows only two searches at once across all users and one per user, for the analysis board and play together. Reviews and puzzle generation are not counted.
-- **SF-09.** Suggested settings: `STOCKFISH_THREADS` and `STOCKFISH_HASH_MB` in the environment, with review staying at 1 thread so its results are reproducible. `lib/analysis/client.ts` records `threads: 1, hashMb: 16` with each analysis and must record the real values.
+- **SF-12.** `lib/position-analysis/capacity.ts` allows only two searches at once across all users and one per user, for the analysis board and play together. The kept processes (`createStockfishPool`) divide `STOCKFISH_THREADS` among the searches running at one time: a search gets an equal share, never more than are free, and at least one. One search alone gets all of them. A second one arriving meanwhile starts with what is free (one thread when none is), and from their next searches on the two have half each. Reviews and puzzle generation are not counted: each adds one thread on top. Revisit that with SF-10.
+- **SF-09.** `STOCKFISH_THREADS` (1–64) and `STOCKFISH_HASH_MB` (1–4096) in the environment set the threads and hash of the analysis board and play, at every difficulty; empty means 1 thread and 16 MB, as before. They are read when the first such search starts, so a change needs a restart. Each kept process has its own hash, and up to two are kept. Reviews, puzzle generation and the scripts that start their own process stay at 1 thread and 16 MB (`SINGLE_THREAD` in `lib/engine/config.ts`), which is also what `lib/analysis/client.ts` records with each analysis. Still to do: deploy, measure `bench:requests` on the VM with a few values, and set them in `/etc/chess-coach/env`. A larger hash is cleared before every search, which on the Mac moved the first lines from 0.004 s to 0.007–0.008 s at 256 MB.
 - **SF-10.** `analyzeGame` evaluates positions in order and reuses each result for the next move. A pool needs all positions evaluated first, then assessed and saved in order.
 
 ### Engine binary
@@ -175,9 +197,9 @@ On the VM:
 ssh chess-vm-vpn "sudo -n -iu chess bash -c 'cd /opt/chess-coach/app && set -a && source /etc/chess-coach/env && npm run bench:review && npm run bench:requests'"
 ```
 
-To measure another binary there, for example Stockfish 16, add `STOCKFISH_PATH=/usr/games/stockfish` after the `source` step.
+To measure another binary there, for example Stockfish 16, add `STOCKFISH_PATH=/usr/games/stockfish` after the `source` step. To measure the kept process with other threads and hash, add for example `STOCKFISH_THREADS=4 STOCKFISH_HASH_MB=256` there; `bench:requests` prints the values it used.
 
 ## Session log
 
 - **2026-12-25.** Wrote the benchmark script and measured the Mac and the VM. Found the VM on CPU type `kvm64` with the SSE2 build of Stockfish 16. CPU type changed to `host`. Installed Stockfish 19 on the VM beside 16. Found that engine start-up dominates review time and that 19 starts slower than 16, so production stays on 16 for now. Found the VM cores about 2.9× slower than the Mac on the same engine; cause open.
-- **2026-12-26.** Wrote this plan. Did SF-07: a game review now uses one engine process, 4.3 times as fast on the VM with Stockfish 16 and with identical results. Added `npm run bench:review`. Measured that Stockfish 19 delays every request that starts its own process by about 0.9 s, so SF-08 is on hold until SF-11. Looked into Stockfish 19's start-up (SF-13): the time is spent inside the process, not on commands. Did SF-11: the analysis board and play keep their engine process between requests, which removes that delay for both engine versions; puzzle generation uses one process per game. Added `npm run bench:requests`. SF-07 and SF-11 are deployed. Did SF-08: production runs Stockfish 19. Not checked: a review, an analysis and a game played through the web app on the server; the server checks were the benchmarks, which run the same engine code. SF-04 is still open: the VM's raw speed has not changed.
+- **2026-12-26.** Wrote this plan. Did SF-07: a game review now uses one engine process, 4.3 times as fast on the VM with Stockfish 16 and with identical results. Added `npm run bench:review`. Measured that Stockfish 19 delays every request that starts its own process by about 0.9 s, so SF-08 is on hold until SF-11. Looked into Stockfish 19's start-up (SF-13): the time is spent inside the process, not on commands. Did SF-11: the analysis board and play keep their engine process between requests, which removes that delay for both engine versions; puzzle generation uses one process per game. Added `npm run bench:requests`. SF-07 and SF-11 are deployed. Did SF-08: production runs Stockfish 19. Not checked: a review, an analysis and a game played through the web app on the server; the server checks were the benchmarks, which run the same engine code. SF-04 is still open: the VM's raw speed has not changed. First host output for SF-04: the VM is pinned to four performance cores and the governor is `performance`, so both are ruled out. Second host output: turbo is on and no other VM runs, but a busy performance core reads 800 MHz, the lowest clock. The host itself is being throttled; the cause is open. Third host output: a Dell OptiPlex Micro 7010 at 51 °C with no throttle events and normal power limits, so heat and power limits are ruled out; the power adapter and a throttle signal from outside the CPU are next. Fourth host output: `turbostat` confirms 800 MHz on a fully busy core at 8.4 W, and the CPU's registers show the PROCHOT signal active without the CPU being hot, so the board is throttling the CPU. Installed `linux-cpupower` on the host for this. Next is a check of the power adapter at the machine. SF-04 is set aside for now. Wrote SF-09 and SF-12: the analysis board and play take threads and hash from `STOCKFISH_THREADS` and `STOCKFISH_HASH_MB` and share the threads between concurrent searches. Tested on the Mac only (unit tests, and the real engine at 4 threads and 256 MB); not committed, not deployed, no server values set.

@@ -9,6 +9,9 @@ export interface EngineConfig {
   multiPv?: 1 | 2 | 3;
   skillLevel?: number;
 }
+export interface SearchResources { threads: number; hashMb: number }
+/** What reviews and puzzle searches always use, so their results can be reproduced. */
+export const SINGLE_THREAD = { threads: 1, hashMb: 16 } as const;
 export function validateEngineConfig(config: EngineConfig): EngineConfig {
   if (config.skillLevel !== undefined && (!Number.isInteger(config.skillLevel) || config.skillLevel < 0 || config.skillLevel > 20)) throw new EngineError("CONFIG", "Skill level must be an integer from 0 to 20.");
   if (config.multiPv !== undefined && config.multiPv !== 1 && config.multiPv !== 2 && config.multiPv !== 3) throw new EngineError("CONFIG", "MultiPV must be 1, 2, or 3.");
@@ -31,4 +34,12 @@ export function readEngineConfig(env: Record<string, string | undefined>): Engin
     moveTimeMs: env.STOCKFISH_MOVETIME_MS ? Number(env.STOCKFISH_MOVETIME_MS) : undefined,
     timeoutMs: Number(env.STOCKFISH_TIMEOUT_MS || 30_000),
   });
+}
+/** Threads and hash for the searches that answer a person: the analysis board and play. */
+export function readSearchResources(env: Record<string, string | undefined>): SearchResources {
+  const resources = { threads: Number(env.STOCKFISH_THREADS || SINGLE_THREAD.threads), hashMb: Number(env.STOCKFISH_HASH_MB || SINGLE_THREAD.hashMb) };
+  for (const [name, value, max] of [["threads", resources.threads, 64], ["hash", resources.hashMb, 4096]] as const) {
+    if (!Number.isInteger(value) || value < 1 || value > max) throw new EngineError("CONFIG", `Stockfish ${name} must be an integer from 1 to ${max}.`);
+  }
+  return resources;
 }

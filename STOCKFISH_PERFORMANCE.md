@@ -1,0 +1,177 @@
+# Stockfish performance on the server
+
+Tracks the work to make Stockfish as fast as possible on the production VM. Update this file at the end of every session: task status, the measurement log and the session log.
+
+Last updated: 2026-12-26.
+
+## Goal
+
+Game reviews finish quickly and the analysis board and play mode search as deep as the hardware allows. Three numbers describe that:
+
+| Metric | What it tells us | How it is measured |
+|---|---|---|
+| Nodes per second, 1 thread | Raw speed of one core | `npm run bench:engine` |
+| Nodes per second, 4 threads | Speed available to a timed search | `npm run bench:engine -- --threads=4 --hash=256` |
+| Seconds per review position | How long a game review takes | `npm run bench:review` |
+| Seconds to first lines | How soon the analysis board and play answer | Engine start-up, measured with a one-off command |
+
+No target is set yet. Set one after SF-04, when we know what the host CPU can really deliver.
+
+## Current state
+
+- **Production runs Stockfish 16** from apt (`/usr/games/stockfish`), a plain SSE2 build.
+- **Stockfish 19 is installed but not in use**, at `/opt/stockfish/19/stockfish`. It selects its `x86-64-avxvnni` code path on this CPU.
+- **The app searches with 1 thread and 16 MB hash**, hardcoded in `lib/engine/stockfish.ts`.
+- **A game review uses one engine process for the whole game** since SF-07 (`createStockfishSession` in `lib/engine/stockfish.ts`). It analyses positions one at a time at depth 12 (`lib/analysis/orchestrate.ts`).
+- **The analysis board, play and puzzle generation still start a new engine process for every position** (`createStockfish`). The lines shown on the review board come from the analysis board's route, so they pay the start-up too.
+- **The VM cores are slower than expected.** Stockfish 19 on one thread reaches 264k nodes per second on the VM and 768k on the development Mac (Apple M3). All four VM cores give the same speed. The cause is not yet known (SF-04).
+
+### Machines
+
+| | Production VM | Proxmox host | Development Mac |
+|---|---|---|---|
+| CPU | 4 cores, type `host` since 2026-12-25 | Intel i7-13700T: 8 performance cores (16 threads) + 8 efficiency cores | Apple M3: 4 performance + 4 efficiency cores |
+| Memory | 6 GB, about 5 GB free | — | — |
+| System | Ubuntu 24.04.5, kernel 6.8 | Proxmox VE 9.3.1, kernel 7.0.14 | macOS |
+| Stockfish | 16 (active), 19 (installed) | — | 19 (Homebrew) |
+| Transparent huge pages | `madvise` | not checked | — |
+
+## Measurement log
+
+Add a row after every change. Positions and timing are those of `scripts/bench-engine.ts`: opening, middlegame and endgame, 3 seconds each, average nodes per second.
+
+| Date | Machine and setup | 1 thread, 16 MB | 4 threads, 256 MB |
+|---|---|---|---|
+| 2026-12-25 | Mac, Stockfish 19 | 768k | 3,506k |
+| 2026-12-25 | VM, CPU type `kvm64`, Stockfish 16 | 166k | 787k |
+| 2026-12-25 | VM, CPU type `host`, Stockfish 16 | 167k | 735k |
+| 2026-12-25 | VM, CPU type `host`, Stockfish 19 | 264k | 1,012k |
+
+Time for one review position (new process, 1 thread, 16 MB, depth 12):
+
+| Date | Machine and setup | Engine start-up | Start-up plus search |
+|---|---|---|---|
+| 2026-12-25 | VM, Stockfish 16 | 0.62 s | 0.7–1.0 s |
+| 2026-12-25 | VM, Stockfish 19 | 1.55 s | 1.55–1.67 s |
+| 2026-12-25 | Mac, Stockfish 19 | 0.15–0.4 s | 0.19–0.42 s |
+
+Node counts of Stockfish 16 and 19 are not directly comparable: 19 uses a larger network, so each node costs more and is judged better.
+
+Game review, `npm run bench:review`: 33 positions of one fixed game at depth 12, seconds per position. Both columns returned identical moves, scores and lines in every run.
+
+| Date | Machine and setup | Process per position | One process (SF-07) |
+|---|---|---|---|
+| 2026-12-26 | Mac, Stockfish 19 | 0.194–0.208 s | 0.038 s |
+| 2026-12-26 | VM, Stockfish 16 | 0.787 s | 0.181 s |
+| 2026-12-26 | VM, Stockfish 19 | 1.672 s | 0.160 s |
+
+Analysis board, new process, 3 lines, 1 second search (one-off command, 3 runs each):
+
+| Date | Machine and setup | First lines after | Depth reached |
+|---|---|---|---|
+| 2026-12-26 | VM, Stockfish 16 | 0.63–0.64 s | 12 |
+| 2026-12-26 | VM, Stockfish 19 | 1.53–1.68 s | 14 |
+
+Where Stockfish 19's start-up goes on the VM (2026-12-26, `strace`): it takes 1.5 s even when the only command is `quit`. About 1.0 s passes inside the process before it opens its first file, and about 0.34 s goes to filling a 115 MB in-memory copy of the network. With another Stockfish 19 process alive, start-up drops to 1.13–1.16 s. Stockfish 16 starts in 0.58 s.
+
+## Tasks
+
+Status is one of TODO, IN PROGRESS, BLOCKED or DONE. Change one thing at a time and rerun the benchmark before and after, so each gain can be attributed.
+
+### Done
+
+| ID | Task | Result |
+|---|---|---|
+| SF-01 | Benchmark script `scripts/bench-engine.ts` and `npm run bench:engine` | Written and run on the Mac. Not yet committed, so not yet on the VM; VM numbers came from an equivalent one-off shell command. |
+| SF-02 | Set the VM's CPU type to `host` in Proxmox | Done 2026-12-25. The VM now sees AVX2, BMI2 and AVX-VNNI. No gain for Stockfish 16, as expected. |
+| SF-03 | Install Stockfish 19 on the VM | Done 2026-12-25 at `/opt/stockfish/19/stockfish`, from the official `sf_19` release (`stockfish-linux-x86-64-universal.tar.gz`). Not active. |
+| SF-07 | Keep one engine process alive for a whole game review | Done 2026-12-26. Review on the VM with Stockfish 16: 0.787 s per position before, 0.181 s after (4.3 times as fast), same results. |
+
+### Host and VM
+
+| ID | Task | Status | Expected gain |
+|---|---|---|---|
+| SF-04 | Find out why the VM cores are slow | BLOCKED: needs output from the Proxmox host | Possibly 2× or more on everything. Estimate. |
+| SF-05 | Give the VM more cores (for example 8, pinned to performance cores) | TODO, after SF-04 | More threads for timed searches and more parallel review positions |
+| SF-06 | Try huge pages for the VM's memory | TODO, low priority | A few percent with a large hash. Estimate. |
+
+SF-04 needs this from the Proxmox host shell:
+
+```
+qm config <vmid> | grep -E '^(cpu|cores|sockets|affinity)'
+lscpu -e=CPU,CORE,MAXMHZ,MHZ
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+```
+
+Things to check with it:
+
+- Is the VM pinned to performance cores (`affinity`), or could it be sitting on efficiency cores?
+- Is the CPU governor `powersave`, holding the clock low?
+- The i7-13700T is a 35 W part. Does the BIOS power limit throttle it under load?
+- Are other VMs on the host using the same cores?
+
+### Application
+
+| ID | Task | Status | Expected gain |
+|---|---|---|---|
+| SF-08 | Switch production to Stockfish 19 | ON HOLD until SF-11 (decided 2026-12-26) | Stronger engine, full mate lines, review 0.160 s per position instead of 0.181 s. Measured. |
+| SF-09 | Make threads and hash configurable per use | TODO | Analysis board and play: 3.8× the nodes per second with 4 threads. Measured. |
+| SF-10 | Analyse several review positions at once | TODO, after SF-07 | Review time divided by roughly the number of cores. Estimate. |
+| SF-11 | Keep the engine alive on the analysis board and in play between requests | TODO, next | Removes the start-up from every request: 0.63 s with Stockfish 16, 1.55 s with 19. Measured. Unlocks SF-08. |
+| SF-12 | Limit total engine threads across users | TODO, with SF-09 | No speed gain; stops two users from halving each other's speed unpredictably |
+
+Notes per task:
+
+- **SF-07.** `createUciSession` in `lib/engine/uci.ts` keeps one process and sends `ucinewgame` before every position. That clears the hash table, which is why the results equal those of isolated processes. `analyzeGame` closes the session when the review ends or fails. `createUciEngine` still gives one process per call and shares the same process code.
+- **SF-08.** Do not switch before SF-11. Every request that still starts its own process would answer about 0.9 s later with Stockfish 19: first lines on the analysis board after 1.55 s instead of 0.63 s. Error path checked on 2026-12-26: Stockfish 19 exits on a position where the king can be captured or with too many pieces; the app reports that as an ordinary engine failure, a session starts a new process for the next position, and the analysis route already rejects such positions before the engine sees them. To switch: change `STOCKFISH_PATH` in `/etc/chess-coach/env` and restart the service; update `deploy/README.md`, `deploy/env.production.example` and `deploy/01-server-setup.sh` so a rebuilt server gets the same binary. Test it once under the service's sandbox settings (`PrivateTmp`, `ProtectSystem`): Stockfish 19 writes a lock file under `/tmp/stockfish-<uid>`.
+- **SF-11.** The analysis board and play each call `createStockfish` per request (`app/api/analysis/route.ts`, `app/api/play/route.ts`). A process kept between requests must handle cancellation with `stop` instead of ending the process, different options per request (lines, skill level, move time), an idle time limit, and the per-user limit in `lib/position-analysis/capacity.ts`. Decide whether to keep the hash table between positions: faster, but results then depend on what was searched before.
+- **SF-09.** Suggested settings: `STOCKFISH_THREADS` and `STOCKFISH_HASH_MB` in the environment, with review staying at 1 thread so its results are reproducible. `lib/analysis/client.ts` records `threads: 1, hashMb: 16` with each analysis and must record the real values.
+- **SF-10.** `analyzeGame` evaluates positions in order and reuses each result for the next move. A pool needs all positions evaluated first, then assessed and saved in order.
+
+### Engine binary
+
+| ID | Task | Status | Expected gain |
+|---|---|---|---|
+| SF-13 | Find out why Stockfish 19 takes 1.55 s to start on the VM | TODO, partly measured (see the measurement log) | Matters less once SF-11 is done |
+| SF-14 | Compile Stockfish 19 on the VM for its own CPU (`make profile-build ARCH=native`) and compare with the release build | TODO, low priority | A few percent. Estimate. |
+| SF-15 | Record `stockfish speedtest` as a second, standard measure | TODO | None; a number comparable with other people's hardware |
+
+### Ideas, not planned
+
+- Reuse stored evaluations for positions already analysed with the same settings. Opening positions repeat across games.
+- Extend the benchmark scripts to report engine start-up and the time to first lines, so those tables no longer need a one-off command.
+- Use an engine session for puzzle generation too (`lib/puzzles/generate.ts`). It searches several positions per game with a new process each.
+- Let a review keep the hash table between positions instead of sending `ucinewgame`. Likely faster, but a position's result would then depend on the positions before it, and SF-10 would change the results. Not measured.
+
+## Suggested order
+
+1. SF-04: it may double everything else, and it needs no code.
+2. SF-11, then SF-08: removes the start-up from the analysis board and play, and with that the cost of Stockfish 19.
+3. SF-09 with SF-12: the biggest gain for the analysis board and play.
+4. SF-05 and SF-10: more cores, used by both timed searches and parallel review.
+5. The rest, by measured need.
+
+## How to measure
+
+On the Mac:
+
+```
+npm run bench:engine
+npm run bench:engine -- --threads=4 --hash=256
+npm run bench:review
+```
+
+`bench:review` times one fixed game both ways, a process per position and one process, and fails if the two disagree.
+
+On the VM:
+
+```
+ssh chess-vm-vpn "sudo -n -iu chess bash -c 'cd /opt/chess-coach/app && set -a && source /etc/chess-coach/env && npm run bench:review'"
+```
+
+To measure the Stockfish 19 binary there before it is active, add `STOCKFISH_PATH=/opt/stockfish/19/stockfish` after the `source` step.
+
+## Session log
+
+- **2026-12-25.** Wrote the benchmark script and measured the Mac and the VM. Found the VM on CPU type `kvm64` with the SSE2 build of Stockfish 16. CPU type changed to `host`. Installed Stockfish 19 on the VM beside 16. Found that engine start-up dominates review time and that 19 starts slower than 16, so production stays on 16 for now. Found the VM cores about 2.9× slower than the Mac on the same engine; cause open.
+- **2026-12-26.** Wrote this plan. Did SF-07: a game review now uses one engine process, 4.3 times as fast on the VM with Stockfish 16 and with identical results. Added `npm run bench:review`. Measured that Stockfish 19 delays every request that starts its own process by about 0.9 s, so SF-08 is on hold until SF-11. Looked into Stockfish 19's start-up (SF-13): the time is spent inside the process, not on commands.

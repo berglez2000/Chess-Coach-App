@@ -4,7 +4,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { afterEach, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { createMaia } from "@/lib/engine/maia";
-import { createStockfish } from "@/lib/engine/stockfish";
+import { createStockfish, createStockfishSession } from "@/lib/engine/stockfish";
 import { parseInfo, parseBestMove } from "@/lib/engine/protocol";
 import { readEngineConfig } from "@/lib/engine/config";
 
@@ -224,6 +224,50 @@ it.each([0, 5, 10, 20])("sets Stockfish skill %s without changing analysis defau
 });
 it.each([-1,21,1.5,NaN])("rejects invalid skill %s", skillLevel => {
   expect(() => createStockfish({ ...config, skillLevel })).toThrow("Skill level");
+});
+
+it("keeps one process for a session, starts every position from a new game and closes on request", async () => {
+  const fixture = processFixture();
+  const session = createStockfishSession(config, fixture.start);
+  const [first, second] = await Promise.all([session.analyze(fen), session.analyze(fen)]);
+  expect(first).toEqual(second);
+  expect(first).toMatchObject({ bestMove: "e2e4", evaluation: { depth: 12 } });
+  expect(fixture.start).toHaveBeenCalledTimes(1);
+  expect(fixture.commands).toEqual(["uci", "setoption name Threads value 1", "setoption name Hash value 16", "setoption name MultiPV value 1",
+    "ucinewgame", "isready", `position fen ${fen}`, "go depth 12", "ucinewgame", "isready", `position fen ${fen}`, "go depth 12"]);
+  expect(fixture.child.stdout.destroyed).toBe(false);
+  await session.close();
+  expect(fixture.commands.slice(-2)).toEqual(["stop", "quit"]);
+  expect(fixture.child.stdout.destroyed).toBe(true);
+  expect(fixture.child.listenerCount("close")).toBe(0);
+  await expect(session.analyze(fen)).rejects.toHaveProperty("code", "CANCELLED");
+  expect(fixture.start).toHaveBeenCalledTimes(1);
+});
+it("replaces a session process after a failed search or an idle exit", async () => {
+  const fixtures = [processFixture("bestmove e2e5\n"), processFixture(), processFixture()];
+  const start = vi.fn(() => fixtures[start.mock.calls.length - 1].child);
+  const session = createStockfishSession(config, start);
+  await expect(session.analyze(fen)).rejects.toHaveProperty("code", "PROTOCOL");
+  expect(fixtures[0].child.stdout.destroyed).toBe(true);
+  expect(await session.analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  fixtures[1].child.emit("close", 1, null);
+  expect(fixtures[1].child.stdout.destroyed).toBe(true);
+  expect(await session.analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  expect(start).toHaveBeenCalledTimes(3);
+  await session.close();
+  expect(fixtures[2].child.stdout.destroyed).toBe(true);
+});
+it("ends a running session search on close and validates positions without a process", async () => {
+  const fixture = processFixture("", { hang: true });
+  const session = createStockfishSession(config, fixture.start);
+  await expect(session.analyze(`${fen}\nquit`)).rejects.toHaveProperty("code", "INVALID_FEN");
+  expect(fixture.start).not.toHaveBeenCalled();
+  const assertion = expect(session.analyze(fen)).rejects.toHaveProperty("code", "CANCELLED");
+  await vi.waitFor(() => expect(fixture.commands).toContain("go depth 12"));
+  await session.close();
+  await assertion;
+  expect(fixture.commands).toContain("quit");
+  expect(fixture.child.stdout.destroyed).toBe(true);
 });
 
 it("runs Maia with rating, history and sampling while discarding compatibility scores", async () => {

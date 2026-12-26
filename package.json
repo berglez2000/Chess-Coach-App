@@ -20,6 +20,8 @@
     "auth:admin": "node --conditions=react-server --import tsx scripts/auth-admin.ts",
     "test:integration": "tsx scripts/test-integration.ts",
     "test:engine": "node --conditions=react-server --import tsx scripts/check-engine.ts",
+    "bench:engine": "tsx scripts/bench-engine.ts",
+    "bench:review": "tsx scripts/bench-review.ts",
     "test:maia": "node --conditions=react-server --import tsx scripts/check-maia.ts",
     "test:play": "node --conditions=react-server --import tsx scripts/check-play.ts",
     "test:position-analysis": "node --conditions=react-server --import tsx scripts/check-position-analysis.ts",

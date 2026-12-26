@@ -22,4 +22,7 @@ export interface EngineSearchOptions {
 }
 export interface ChessEngine {
   analyze(fen: string, options?: EngineSearchOptions): Promise<EngineResult>;
+  /** Ends a process kept alive between searches. An engine that starts one per search has none. */
+  close?(): Promise<void>;
 }
+export type EngineSession = Required<ChessEngine>;

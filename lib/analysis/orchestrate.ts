@@ -63,12 +63,14 @@ async function evaluate(engine: ChessEngine, fen: string): Promise<EngineResult>
 
 export async function analyzeGame(id: string, repository: AnalysisRepository, factory: EngineFactory): Promise<AnalysisOutcome> {
   let claimed = false;
+  let engine: ChessEngine | undefined;
   try {
     const game = await repository.load(id);
     if (!game) return { status: "NOT_FOUND" };
     claimed = await repository.claim(id);
     if (!claimed) return { status: "NOT_READY" };
-    const { engine, configuration } = factory();
+    let configuration: AnalysisConfiguration;
+    ({ engine, configuration } = factory());
     if (!game.moves.length) throw new Error("A saved game must contain moves.");
     const runId = randomUUID();
     let fen = game.initialFen;
@@ -100,5 +102,7 @@ export async function analyzeGame(id: string, repository: AnalysisRepository, fa
       catch { return { status: "FAILED", code: "STORAGE_FAILED", message: "Could not record analysis status. Check the database connection before retrying." }; }
     }
     return { status: "FAILED", code: "ANALYSIS_FAILED", message };
+  } finally {
+    await engine?.close?.();
   }
 }

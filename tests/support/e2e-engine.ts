@@ -1,7 +1,7 @@
 import "server-only";
 import { Chess } from "chess.js";
 import type { EngineConfig } from "@/lib/engine/config";
-import type { ChessEngine } from "@/types/engine";
+import type { ChessEngine, EngineSession } from "@/types/engine";
 
 // Explicit synthetic facts: each mover loses 50cp; first legal move is the PV.
 // This tests plumbing and classification, not engine strength.
@@ -20,4 +20,7 @@ export function createStockfish(config?: EngineConfig): ChessEngine {
     options?.onProgress?.(result);
     return result;
   } };
+}
+export function createStockfishSession(config?: EngineConfig): EngineSession {
+  return { ...createStockfish(config), async close() {} };
 }

@@ -62,7 +62,7 @@ Game review, `npm run bench:review`: 33 positions of one fixed game at depth 12,
 | Date | Machine and setup | Process per position | One process (SF-07) |
 |---|---|---|---|
 | 2026-12-26 | Mac, Stockfish 19 | 0.194–0.208 s | 0.038 s |
-| 2026-12-26 | VM, Stockfish 16 | 0.787 s | 0.181 s |
+| 2026-12-26 | VM, Stockfish 16 (two runs, the second after deploying SF-07) | 0.787–0.797 s | 0.181 s |
 | 2026-12-26 | VM, Stockfish 19 | 1.672 s | 0.160 s |
 
 Analysis board, new process, 3 lines, 1 second search (one-off command, 3 runs each):
@@ -82,10 +82,10 @@ Status is one of TODO, IN PROGRESS, BLOCKED or DONE. Change one thing at a time 
 
 | ID | Task | Result |
 |---|---|---|
-| SF-01 | Benchmark script `scripts/bench-engine.ts` and `npm run bench:engine` | Written and run on the Mac. Not yet committed, so not yet on the VM; VM numbers came from an equivalent one-off shell command. |
+| SF-01 | Benchmark script `scripts/bench-engine.ts` and `npm run bench:engine` | Written and run on the Mac. On the VM since 2026-12-26, where it repeats the earlier one-off measurement: 167k nodes per second. |
 | SF-02 | Set the VM's CPU type to `host` in Proxmox | Done 2026-12-25. The VM now sees AVX2, BMI2 and AVX-VNNI. No gain for Stockfish 16, as expected. |
 | SF-03 | Install Stockfish 19 on the VM | Done 2026-12-25 at `/opt/stockfish/19/stockfish`, from the official `sf_19` release (`stockfish-linux-x86-64-universal.tar.gz`). Not active. |
-| SF-07 | Keep one engine process alive for a whole game review | Done 2026-12-26. Review on the VM with Stockfish 16: 0.787 s per position before, 0.181 s after (4.3 times as fast), same results. |
+| SF-07 | Keep one engine process alive for a whole game review | Done and deployed 2026-12-26 (commit `7fde89f`). Review on the VM with Stockfish 16: 0.787 s per position before, 0.181 s after (4.3 times as fast), same results. |
 
 ### Host and VM
 

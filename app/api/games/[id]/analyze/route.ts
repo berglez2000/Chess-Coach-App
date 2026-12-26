@@ -21,6 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     // Engine completed — proceed to coaching. Coaching failures are non-fatal:
     // the engine review remains accessible and coaching can be retried.
+    // With AI coaching off in Settings this ends the review on the engine results instead.
     const coachingResult = await coachSavedGame(id, user.id);
     if (coachingResult.status === "NOT_READY") return Response.json({ error: { code: "ANALYSIS_NOT_READY", message: "Coaching is already running or has completed. Refresh status before retrying." } }, { status: 409 });
     return Response.json({ engine: engineResult, coaching: coachingResult });

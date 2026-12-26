@@ -12,16 +12,34 @@ export async function getCoachingSelection(db: PrismaClient, ownerId: string): P
   const settings = await db.userSettings.findUnique({ where: { userId: requireOwnerId(ownerId) } });
   const provider = settings ? providerSchema.parse(settings.coachingProvider) : DEFAULT_PROVIDER;
   const persona = personaSchema.safeParse(settings?.coachingPersona);
-  return { provider, model: resolveCoachingModel(provider, settings?.coachingModel), persona: persona.success ? persona.data : DEFAULT_PERSONA };
+  return { enabled: settings?.coachingEnabled ?? true, provider, model: resolveCoachingModel(provider, settings?.coachingModel), persona: persona.success ? persona.data : DEFAULT_PERSONA };
+}
+/**
+ * Closes reviews that are only waiting for coaching: the engine results become the finished review.
+ * One game, or all of the owner's when AI coaching is switched off. A coaching run still holding its lease is left to finish.
+ */
+export function finishReviewsWithoutCoaching(db: PrismaClient, ownerId: string, gameId?: string) {
+  return db.game.updateMany({
+    where: { ownerId: requireOwnerId(ownerId), ...(gameId === undefined ? {} : { id: gameId }), OR: [
+      { analysisStatus: "ENGINE_COMPLETED" },
+      { analysisStatus: "AI_RUNNING", analysisLeaseUntil: { lt: new Date() } },
+      { analysisStatus: "AI_RUNNING", analysisLeaseUntil: null },
+    ] },
+    data: { analysisStatus: "COMPLETED", analysisError: null, analysisToken: null, analysisLeaseUntil: null },
+  });
 }
 export async function saveCoachingProvider(db: PrismaClient, input: unknown, ownerId: string): Promise<CoachingProvider> {
   return (await saveCoachingSelection(db, { provider: input }, ownerId)).provider;
 }
 export async function saveCoachingSelection(db: PrismaClient, input: unknown, ownerId: string): Promise<CoachingSelection> {
   const selection = coachingSelectionSchema.parse(input);
-  // Persona is optional so provider-only saves keep the stored voice.
-  const data = { coachingProvider: selection.provider, coachingModel: selection.model, ...(selection.persona ? { coachingPersona: selection.persona } : {}) };
-  await db.userSettings.upsert({ where: { userId: requireOwnerId(ownerId) }, create: { userId: requireOwnerId(ownerId), ...data }, update: data });
+  // Persona and the on/off switch are optional so provider-only saves keep the stored values.
+  const data = { coachingProvider: selection.provider, coachingModel: selection.model, ...(selection.persona ? { coachingPersona: selection.persona } : {}),
+    ...(selection.enabled === undefined ? {} : { coachingEnabled: selection.enabled }) };
+  const save = db.userSettings.upsert({ where: { userId: requireOwnerId(ownerId) }, create: { userId: requireOwnerId(ownerId), ...data }, update: data });
+  // Switching off also closes the reviews still waiting for coaching, so none is left asking for a retry.
+  if (selection.enabled === false) await db.$transaction([save, finishReviewsWithoutCoaching(db, ownerId)]);
+  else await save;
   return getCoachingSelection(db, ownerId);
 }
 export async function getCoachingSettings(db: PrismaClient, ownerId: string): Promise<CoachingSettings> {

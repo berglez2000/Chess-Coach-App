@@ -3,6 +3,7 @@ import { requireApiUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { getCoachingSelection } from "@/lib/coaching/settings";
 import { getPersonalApiKey } from "@/lib/coaching/api-keys";
+import { COACHING_DISABLED_MESSAGE } from "@/lib/coaching/providers";
 import { createPlanClient, planProviderAvailable } from "@/lib/weekly-plan/ai-client";
 import { planActionSchema, PlanError } from "@/lib/weekly-plan/contract";
 import { getPlanState, mutateDraft } from "@/lib/weekly-plan/repository";
@@ -28,8 +29,9 @@ export async function POST(request: Request) {
     const action = planActionSchema.parse(JSON.parse(text));
     const db = getDb();
     if (action.action === "GENERATE") {
-      const { provider, model } = await getCoachingSelection(db, user.id);
+      const { enabled, provider, model } = await getCoachingSelection(db, user.id);
       const prior = await db.weeklyPlanGeneration.findUnique({ where: { userId_requestId: { userId: user.id, requestId: action.requestId } } });
+      if (!prior && !enabled) throw new PlanError(`${COACHING_DISABLED_MESSAGE} Turn it on to generate a new proposal.`, 409);
       const personalKey = await getPersonalApiKey(db, user.id, provider);
       if (!prior && !personalKey && !planProviderAvailable(provider)) throw new PlanError("The selected provider has no API key. Add your key in Settings or select an available provider.", 503);
       await generatePlan(db, user.id, action, provider, createPlanClient(provider, model, personalKey), { model });

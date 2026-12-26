@@ -108,11 +108,13 @@ export function WeeklyPlanEditor({ initial, profile, settings, availableKeys: in
       {profile && <dl className={styles.overview}><div><dt>Weekly study time</dt><dd>{total}<span>minutes</span></dd></div><div><dt>Study days</dt><dd>{profile.answers.availability.length}<span>per week</span></dd></div><div><dt>Your focus</dt><dd className={styles.focus}>{profile.answers.goals.join(" · ") || "Explore and improve"}</dd></div></dl>}
       {profile ? <p>Your routine follows your saved goals and availability. <Link href="/learning/profile" className={shared.link}>Edit learning profile</Link></p>
         : <p>Save your <Link href="/learning/profile" className={shared.link}>learning profile</Link> before generating a plan.</p>}
+      {settings.enabled ? <>
       <p className={styles.hint}>Generate with {PROVIDERS[settings.provider].label} · {settings.model}. <Link href="/settings" className={shared.link}>Change model</Link></p>
       <p className={styles.hint}>Generation sends your saved profile answers and resource titles to this provider and may incur API charges. Each explicit request is limited to 60 seconds and 4,096 output tokens, with no automatic paid retries. Loading this page makes no AI calls.</p>
       {!settings.available[settings.provider] && <p className="mt-3">The selected provider needs an API key. Add yours or choose a configured provider in Settings.</p>}
+      </> : <p className="mt-3">AI coaching is turned off, so new proposals cannot be generated. Your saved plans stay available. <Link href="/settings" className={shared.link}>Turn it on in Settings</Link></p>}
       {state.accepted && <p className={styles.hint}>Generating a new proposal keeps your accepted plan until you explicitly accept its replacement.</p>}
-      <div className={styles.actions}><button type="button" className={buttonClass} disabled={!profile || !settings.available[settings.provider] || pending || running || editing || !!pendingAction} onClick={() => void generate()}>{state.draft || state.accepted ? "Generate new proposal" : "Generate weekly plan"}</button>
+      <div className={styles.actions}>{settings.enabled && <button type="button" className={buttonClass} disabled={!profile || !settings.available[settings.provider] || pending || running || editing || !!pendingAction} onClick={() => void generate()}>{state.draft || state.accepted ? "Generate new proposal" : "Generate weekly plan"}</button>}
         <button type="button" className={styles.secondary} disabled={pending || editing} onClick={() => void refresh()}>Refresh plan status</button></div>
       {editing && <p className={styles.hint}>Save or cancel your edits before generating another proposal.</p>}
       {(pending && pendingAction?.action === "GENERATE" || running) && <p role="status" aria-label="Plan generation status" className="mt-3">Generating your plan… Saved plans remain available.</p>}

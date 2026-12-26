@@ -146,3 +146,15 @@ it("keeps the summary and the phase cards beside the board on a very wide screen
   expect(regions("Review takeaways")[0]).toHaveTextContent("Review complete");
   expect(regions("Game summary")).toHaveLength(1);
 });
+
+it("calls the first panel Review, not Coaching, when AI coaching is off and the game has none", () => {
+  const { unmount } = render(<GameReview game={analyzed(false)} userColor="WHITE" status="COMPLETED" initialPly={3} aiCoaching={false} />);
+  expect(screen.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByRole("tab", { name: "Coaching" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Review" })).toHaveTextContent("Ke2 is a mistake");
+  unmount();
+  // Coaching saved before the switch was turned off stays visible under its own name.
+  render(<GameReview game={analyzed()} userColor="WHITE" status="COMPLETED" initialPly={3} aiCoaching={false} />);
+  expect(screen.getByRole("tab", { name: "Coaching" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Coaching" })).toHaveTextContent("The king went the wrong way");
+});

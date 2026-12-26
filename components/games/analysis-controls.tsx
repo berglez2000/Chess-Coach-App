@@ -14,8 +14,12 @@ const stages: Record<AnalysisStatus, string> = {
   FAILED: "Analysis stopped. Your game and saved move results are available below.",
 };
 
-export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRevision = 0, autoStart = false }: {
+export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRevision = 0, autoStart = false, aiCoaching = true, hasCoaching = true }: {
   gameId: string; status: AnalysisStatus; error: string | null; leaseUntil: string | null; autoStart?: boolean; coachingRevision?: number;
+  /** False when the user turned AI coaching off in Settings: the engine results are the whole review. */
+  aiCoaching?: boolean;
+  /** Whether this review already has saved coaching. */
+  hasCoaching?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -66,15 +70,17 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
   }, [autoStart, gameId, status, analyze]);
 
   return <section className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Game analysis" aria-busy={pending || locked}>
-    <p role="status" className={status === "COMPLETED" ? "inline-flex rounded-full bg-[var(--green-subtle)] px-3 py-1 text-sm font-medium" : ""}>{status === "COMPLETED" ? "✓ Review ready" : stages[status]}</p>
+    <p role="status" className={status === "COMPLETED" ? "inline-flex rounded-full bg-[var(--green-subtle)] px-3 py-1 text-sm font-medium" : ""}>{status === "COMPLETED" ? "✓ Review ready" : !aiCoaching && status === "ENGINE_COMPLETED" ? "Engine results saved." : stages[status]}</p>
     {error && <p className="text-[var(--status-error)]">{error}</p>}
     {running && <p className="text-sm">Status updates automatically. An interrupted run can be retried after its recovery window{leaseUntil ? ` (until ${leaseUntil.replace("T", " ").slice(0, 19)} UTC)` : ""}. The server checks whether recovery is safe.</p>}
     {canRun && <button onClick={() => void analyze()} disabled={pending || locked} className="rounded-lg bg-[var(--green)] px-5 py-3 font-semibold text-[var(--on-green)] disabled:opacity-50">
-      {pending ? "Analyzing…" : locked ? "Analysis in progress…" : status === "PENDING" ? "Analyze game" : coaching ? "Retry coaching" : "Retry analysis"}
+      {pending ? "Analyzing…" : locked ? "Analysis in progress…" : status === "PENDING" ? "Analyze game" : coaching ? aiCoaching ? "Retry coaching" : "Finish review" : "Retry analysis"}
     </button>}
-    {status === "COMPLETED" && <details className="relative text-sm"><summary className="cursor-pointer font-medium">Review options</summary><div className="mt-3 max-w-lg space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-      <p className="text-sm">Regenerate using the provider saved in <Link href="/settings" className="underline">Settings</Link>. This makes a new AI request. Current coaching stays available until a replacement succeeds; Stockfish results are reused.</p>
-      <button onClick={() => void analyze(true)} disabled={pending} className="rounded-lg border border-[var(--border)] px-5 py-3 font-semibold disabled:opacity-50">{pending ? "Generating coaching…" : "Regenerate coaching"}</button>
+    {status === "COMPLETED" && aiCoaching && <details className="relative text-sm"><summary className="cursor-pointer font-medium">Review options</summary><div className="mt-3 max-w-lg space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      {hasCoaching
+        ? <p className="text-sm">Regenerate using the provider saved in <Link href="/settings" className="underline">Settings</Link>. This makes a new AI request. Current coaching stays available until a replacement succeeds; Stockfish results are reused.</p>
+        : <p className="text-sm">This review has Stockfish results only. Add coaching using the provider saved in <Link href="/settings" className="underline">Settings</Link>. This makes a new AI request; Stockfish results are reused.</p>}
+      <button onClick={() => void analyze(true)} disabled={pending} className="rounded-lg border border-[var(--border)] px-5 py-3 font-semibold disabled:opacity-50">{pending ? "Generating coaching…" : hasCoaching ? "Regenerate coaching" : "Add AI coaching"}</button>
     </div></details>}
     {status !== "COMPLETED" && <button onClick={() => router.refresh()} className="ml-4 text-[var(--green)] hover:underline">Refresh status</button>}
     {pending && <p className="text-sm">Request in progress. Saved stages update automatically; you can review saved moves below.</p>}

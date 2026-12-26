@@ -69,7 +69,7 @@ const icons = {
  * Mount a fresh review for each imported game. Selected ply owns all replay state. Notes can be written only for a saved game (`gameId`).
  * `practiceHref` leads from the closing cards to the puzzles made from this game.
  */
-export function GameReview({ game, gameId, userColor, status, initialPly = 0, practiceHref }: { game: ReviewGame; gameId?: string; userColor: ChessColor; status: AnalysisStatus; initialPly?: number; practiceHref?: string }) {
+export function GameReview({ game, gameId, userColor, status, initialPly = 0, practiceHref, aiCoaching = true }: { game: ReviewGame; gameId?: string; userColor: ChessColor; status: AnalysisStatus; initialPly?: number; practiceHref?: string; aiCoaching?: boolean }) {
   const { play, muted, toggleMuted } = useMoveSound();
   const [selectedPly, setSelectedPly] = useState(() => Math.max(0, Math.min(game.moves.length, Number.isInteger(initialPly) ? initialPly : 0)));
   // A review opens on its summary; a link to a particular move goes straight to it.
@@ -462,6 +462,8 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
   </>;
 
   const showEngine = !wide && tab === "engine";
+  // With AI coaching off and nothing saved from it, the first tab is the engine-based review, not coaching.
+  const tabLabel = (name: typeof tabs[number]) => name === "coaching" && !aiCoaching && !game.coaching ? "Review" : name[0].toUpperCase() + name.slice(1);
   return (
     <section className={styles.review} aria-labelledby="review-heading">
       {header}
@@ -478,11 +480,11 @@ export function GameReview({ game, gameId, userColor, status, initialPly = 0, pr
                 const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (tabs.indexOf(name) + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
                 setTab(tabs[index]); document.getElementById(`review-tab-${tabs[index]}`)?.focus();
               }
-            }}>{name[0].toUpperCase() + name.slice(1)}</button>)}
+            }}>{tabLabel(name)}</button>)}
             </div>}
           </div>
           <div ref={topRef} id={wide ? undefined : "review-tab-panel"} role={wide ? undefined : "tabpanel"} aria-labelledby={wide ? undefined : `review-tab-${tab}`} className={styles.top}>
-            {showEngine ? engine : <section className={styles.coach} aria-label="Coaching">{coach}</section>}
+            {showEngine ? engine : <section className={styles.coach} aria-label={tabLabel("coaching")}>{coach}</section>}
           </div>
           <section className={styles.moves} aria-label="Moves">
             <MoveList moves={game.moves} marks={marks} notes={moveNotes} selectedPly={selectedPly} onSelect={select} className={styles.moveList}

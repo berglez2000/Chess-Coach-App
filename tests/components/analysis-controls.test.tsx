@@ -83,3 +83,31 @@ it("only regenerates on explicit action using the displayed revision", async () 
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/games/game/coaching", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"expectedRevision":7}' });
 });
+it("offers no AI request on a finished review while AI coaching is off", () => {
+  render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} aiCoaching={false} hasCoaching={false} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Review ready");
+  expect(screen.queryByText("Review options")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+it("finishes a review left waiting for coaching without asking for coaching", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ engine: { status: "ENGINE_COMPLETED" }, coaching: { status: "DISABLED" } }));
+  vi.stubGlobal("fetch", fetch);
+  render(<AnalysisControls gameId="game" status="ENGINE_COMPLETED" error={null} leaseUntil={null} aiCoaching={false} hasCoaching={false} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Engine results saved.");
+  expect(screen.getByRole("status")).not.toHaveTextContent("Coaching");
+  fireEvent.click(screen.getByRole("button", { name: "Finish review" }));
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/games/game/analyze", { method: "POST" });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+it("offers to add coaching to an engine-only review once AI coaching is on", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ coaching: { status: "COMPLETED" } }));
+  vi.stubGlobal("fetch", fetch);
+  render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} coachingRevision={0} hasCoaching={false} />);
+  fireEvent.click(screen.getByText("Review options"));
+  expect(screen.getByText(/Stockfish results only/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Regenerate coaching" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Add AI coaching" }));
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/games/game/coaching", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"expectedRevision":0}' });
+});

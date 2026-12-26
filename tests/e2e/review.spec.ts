@@ -18,11 +18,13 @@ const ids: string[] = [];
 const fixture = readFileSync("tests/fixtures/pgn/complete.pgn", "utf8");
 
 test.beforeEach(async ({ page }) => {
-  const response = await page.request.post("/api/auth/sign-up/email", {
+  // This file signs up as often as the shared limit allows in a minute, so a sign-up may have to wait for the window.
+  test.setTimeout(125_000);
+  const email = `e2e-${process.env.CHESS_E2E_RUN_ID}-${randomUUID()}@example.test`;
+  await expect.poll(async () => (await page.request.post("/api/auth/sign-up/email", {
     headers: { origin: "http://127.0.0.1:3100" },
-    data: { name: "Review tester", email: `e2e-${process.env.CHESS_E2E_RUN_ID}-${randomUUID()}@example.test`, password: "browser test passphrase" },
-  });
-  expect(response.status()).toBe(200);
+    data: { name: "Review tester", email, password: "browser test passphrase" },
+  })).status(), { timeout: 65_000, intervals: [1000, 2000, 5000] }).toBe(200);
 });
 
 test.afterEach(async () => {
@@ -214,6 +216,77 @@ test("unavailable provider shows configuration guidance and preserves engine rev
   expect(database("read", id).analysisStatus).toBe("ENGINE_COMPLETED");
   await page.reload();
   await expect(page.getByRole("button", { name: "Retry coaching", exact: true })).toBeEnabled();
+});
+
+test("AI coaching off: a review ends on the Stockfish results, and coaching can be added once it is back on", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Use AI coaching" }).uncheck();
+  await expect(page.getByLabel("Coaching provider")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByRole("status")).toHaveText("Coaching settings saved.");
+  await expect(page.getByText(/Saved default/)).toContainText("AI coaching off");
+  await expect(page.getByRole("heading", { name: "API keys" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Use AI coaching" })).not.toBeChecked();
+  await page.screenshot({ path: "test-results/settings-coaching-off.png", fullPage: true });
+
+  await page.goto("/learning/plan");
+  await expect(page.getByText(/AI coaching is turned off/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Generate/ })).toHaveCount(0);
+
+  await page.goto("/games/new");
+  await page.getByLabel("Your color").selectOption("WHITE");
+  await page.getByLabel("Game PGN").fill(fixture.replace('[White "Aljaz"]', `[White "E2E-${process.env.CHESS_E2E_RUN_ID}-OFF"]`).replace('[Event "Local rapid"]', '[Event "Initial provider: ANTHROPIC"]'));
+  await page.getByRole("button", { name: "Import and Analyze" }).click();
+  await expect(page).toHaveURL(/\/games\/[a-z0-9-]{20,}(?:\?.*)?$/);
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  ids.push(id);
+  // The review is finished by the engine alone: no coaching stage, no error, nothing to retry.
+  const analysis = page.getByRole("region", { name: "Game analysis" });
+  await expect(analysis.getByRole("status")).toHaveText("✓ Review ready");
+  await expect(analysis.getByRole("button")).toHaveCount(0);
+  await expect(analysis).not.toContainText("Review options");
+  await expect(analysis).not.toContainText(/AI|coaching/i);
+  await expect(page.getByText("Saved analysis: 10 of 10 moves.", { exact: true })).toBeVisible();
+  const stored = database("read", id);
+  expect(stored.analysisStatus).toBe("COMPLETED");
+  expect(stored.analysisError).toBeNull();
+  expect(stored.coachingSummary).toBeNull();
+  expect(annotationCount(id)).toBe(0);
+  const engineBefore = engineRows(id);
+  expect(engineBefore).toHaveLength(10);
+  await expect(page.getByText("Read full review", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Next move" }).click();
+  await expect(page.getByRole("tab", { name: "Review", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Coaching", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Review", exact: true })).toContainText(/ is (good|best)/);
+  await page.screenshot({ path: "test-results/review-coaching-off.png", fullPage: true });
+  // The regeneration endpoint refuses too, so a stale page cannot start an AI request.
+  const refused = await page.request.post(`/api/games/${id}/coaching`, { headers: { origin: "http://127.0.0.1:3100" }, data: { expectedRevision: 0 } });
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toEqual({ error: { message: "AI coaching is turned off in Settings." } });
+  await page.goto("/games");
+  await expect(page.getByRole("link", { name: new RegExp(`E2E-${process.env.CHESS_E2E_RUN_ID}-OFF`) }).first()).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByRole("checkbox", { name: "Use AI coaching" }).check();
+  await expect(page.getByLabel("Coaching provider")).toHaveValue("ANTHROPIC");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByRole("status")).toHaveText("Coaching settings saved.");
+  await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
+  await page.goto(`/games/${id}`);
+  await page.getByText("Review options", { exact: true }).click();
+  // The fixture provider fails a first request, which leaves the usual coaching retry.
+  await page.getByRole("button", { name: "Add AI coaching", exact: true }).click();
+  await expect(analysis).toContainText("AI service error. Engine review is available. Please retry.");
+  await page.reload();
+  await page.getByRole("button", { name: "Retry coaching", exact: true }).click();
+  await expect(page.getByText("Deterministic coaching fixture: review candidate moves before committing.")).toBeVisible();
+  expect(database("read", id).analysisStatus).toBe("COMPLETED");
+  expect(annotationCount(id)).toBeGreaterThan(0);
+  expect(engineRows(id)).toEqual(engineBefore);
 });
 
 test("optional PGN ratings and clocks survive saving and the review fits desktop and mobile", async ({ page }) => {

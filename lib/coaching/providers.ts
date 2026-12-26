@@ -38,13 +38,17 @@ export function resolveCoachingModel(provider: CoachingProvider, model?: string 
   return selected;
 }
 
-export const coachingSelectionSchema = z.object({ provider: providerSchema, model: z.string().optional(), persona: personaSchema.optional() }).strict()
+export const coachingSelectionSchema = z.object({ provider: providerSchema, model: z.string().optional(), persona: personaSchema.optional(), enabled: z.boolean().optional() }).strict()
   .superRefine(({ provider, model }, ctx) => {
     if (model !== undefined && !COACHING_MODELS[provider].some(option => option.id === model)) {
       ctx.addIssue({ code: "custom", path: ["model"], message: "Choose a supported model for the selected provider." });
     }
-  }).transform(({ provider, model, persona }) => ({ provider, model: resolveCoachingModel(provider, model), ...(persona ? { persona } : {}) }));
+  }).transform(({ provider, model, persona, enabled }) => ({ provider, model: resolveCoachingModel(provider, model), ...(persona ? { persona } : {}), ...(enabled === undefined ? {} : { enabled }) }));
+/** What a request for a turned-off AI feature is answered with. */
+export const COACHING_DISABLED_MESSAGE = "AI coaching is turned off in Settings.";
 export interface CoachingSelection {
+  /** False when the user turned AI coaching off: reviews use the engine alone and no provider is called. */
+  enabled: boolean;
   provider: CoachingProvider;
   model: string;
   persona: CoachingPersona;

@@ -1,9 +1,11 @@
 vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: "test-user" }), requireApiUser: async () => ({ id: "test-user" }) }));
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 import { CoachingSettingsForm } from "@/components/settings/coaching-settings-form";
-const settings = { provider: "ANTHROPIC" as const, model: "claude-haiku-4-5", persona: "BALANCED" as const, available: { ANTHROPIC: false, OPENAI: true, DEEPSEEK: false }, personalKeys: null };
-afterEach(() => vi.unstubAllGlobals());
+const settings = { enabled: true, provider: "ANTHROPIC" as const, model: "claude-haiku-4-5", persona: "BALANCED" as const, available: { ANTHROPIC: false, OPENAI: true, DEEPSEEK: false }, personalKeys: null };
+afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 it("shows saved default; changing selection alone sends nothing", async () => {
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
   render(<CoachingSettingsForm settings={settings} />);
@@ -17,7 +19,7 @@ it("shows saved default; changing selection alone sends nothing", async () => {
   await act(async () => finish(Response.json({ ...settings, provider: "OPENAI", model: "gpt-5.4-mini" })));
   expect(screen.getByRole("status")).toHaveTextContent("saved");
   expect(screen.getByText(/Saved default/)).toHaveTextContent("OpenAI (GPT)");
-  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/settings", expect.objectContaining({ method: "PUT", body: '{"provider":"OPENAI","model":"gpt-5.4-mini","persona":"BALANCED"}' }));
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/settings", expect.objectContaining({ method: "PUT", body: '{"provider":"OPENAI","model":"gpt-5.4-mini","persona":"BALANCED","enabled":true}' }));
 });
 it("retains the saved default after a failed update", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: { message: "Could not save settings." } }, { status: 503 })));
@@ -37,7 +39,7 @@ it("offers models for the selected provider and saves a non-default model explic
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
   expect(await screen.findByRole("status")).toHaveTextContent("saved");
-  expect(fetch).toHaveBeenCalledWith("/api/settings", expect.objectContaining({ body: JSON.stringify({ provider: "ANTHROPIC", model: "claude-opus-4-6", persona: "BALANCED" }) }));
+  expect(fetch).toHaveBeenCalledWith("/api/settings", expect.objectContaining({ body: JSON.stringify({ provider: "ANTHROPIC", model: "claude-opus-4-6", persona: "BALANCED", enabled: true }) }));
   expect(screen.getByText(/Saved default/)).toHaveTextContent("Claude Opus 4.6");
   fireEvent.change(screen.getByLabelText("Coaching provider"), { target: { value: "OPENAI" } });
   expect(model).toHaveValue("gpt-5.4-mini");
@@ -56,6 +58,30 @@ it("offers DeepSeek models", async () => {
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
   expect(await screen.findByRole("status")).toHaveTextContent("saved");
-  expect(fetch).toHaveBeenCalledWith("/api/settings", expect.objectContaining({ body: JSON.stringify({ provider: "DEEPSEEK", model: "deepseek-v4-pro", persona: "BALANCED" }) }));
+  expect(fetch).toHaveBeenCalledWith("/api/settings", expect.objectContaining({ body: JSON.stringify({ provider: "DEEPSEEK", model: "deepseek-v4-pro", persona: "BALANCED", enabled: true }) }));
   expect(screen.getByText(/Saved default/)).toHaveTextContent("DeepSeek V4 Pro");
+});
+it("turns AI coaching off with one save, hiding the provider choices but keeping them", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ ...settings, enabled: false }));
+  vi.stubGlobal("fetch", fetch);
+  render(<CoachingSettingsForm settings={settings} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Use AI coaching" }));
+  expect(screen.queryByLabelText("Coaching provider")).not.toBeInTheDocument();
+  expect(screen.getByText(/Reviews use Stockfish alone/)).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByText(/Saved default/)).toHaveTextContent("Anthropic (Claude)");
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("saved");
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/settings", expect.objectContaining({ body: JSON.stringify({ provider: "ANTHROPIC", model: "claude-haiku-4-5", persona: "BALANCED", enabled: false }) }));
+  expect(screen.getByText(/Saved default/)).toHaveTextContent("AI coaching off");
+  // The page shows or hides the API keys card from the saved switch.
+  expect(refresh).toHaveBeenCalledOnce();
+});
+it("opens with the provider choices hidden when AI coaching is saved as off, and brings them back with the stored selection", () => {
+  render(<CoachingSettingsForm settings={{ ...settings, enabled: false, provider: "OPENAI", model: "gpt-5.4" }} />);
+  expect(screen.getByRole("checkbox", { name: "Use AI coaching" })).not.toBeChecked();
+  expect(screen.queryByLabelText("AI model")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Use AI coaching" }));
+  expect(screen.getByLabelText("Coaching provider")).toHaveValue("OPENAI");
+  expect(screen.getByLabelText("AI model")).toHaveValue("gpt-5.4");
 });

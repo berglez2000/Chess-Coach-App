@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ getProvider: vi.fn(), createRepository: vi.fn(() => ({})), createClient: vi.fn(() => ({})), coach: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getProvider: vi.fn(), finish: vi.fn(), createRepository: vi.fn(() => ({})), createClient: vi.fn(() => ({})), coach: vi.fn() }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => ({}) }));
-vi.mock("@/lib/coaching/settings", () => ({ getCoachingSelection: mocks.getProvider }));
+vi.mock("@/lib/coaching/settings", () => ({ getCoachingSelection: mocks.getProvider, finishReviewsWithoutCoaching: mocks.finish }));
 vi.mock("@/lib/coaching/api-keys", () => ({ getPersonalApiKey: async (_db: unknown, ownerId: string, provider: string) => `${ownerId}-${provider}-key` }));
 vi.mock("@/lib/coaching/repository", () => ({ createCoachingRepository: mocks.createRepository }));
 vi.mock("@/lib/coaching/ai-client", () => ({ createCoachingClient: mocks.createClient }));
@@ -9,7 +9,7 @@ vi.mock("@/lib/coaching/orchestrate", () => ({ coachGame: mocks.coach }));
 import { coachSavedGame } from "@/lib/coaching/client";
 it("captures one provider/model before the run and ignores settings changes during it", async () => {
   let selected = "ANTHROPIC";
-  mocks.getProvider.mockImplementation(async () => ({ provider: selected, model: selected === "ANTHROPIC" ? "claude-sonnet-4-6" : "gpt-5.4" }));
+  mocks.getProvider.mockImplementation(async () => ({ enabled: true, provider: selected, model: selected === "ANTHROPIC" ? "claude-sonnet-4-6" : "gpt-5.4" }));
   let finish!: (result: { status: "COMPLETED" }) => void;
   mocks.coach.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const pending = coachSavedGame("game", "test-user", 3);
@@ -20,4 +20,13 @@ it("captures one provider/model before the run and ignores settings changes duri
   expect(mocks.getProvider).toHaveBeenCalledOnce();
   expect(mocks.createClient).toHaveBeenCalledWith("ANTHROPIC", "claude-sonnet-4-6", "test-user-ANTHROPIC-key");
   expect(mocks.createRepository).toHaveBeenCalledWith({}, { provider: "ANTHROPIC", model: "claude-sonnet-4-6", expectedRevision: 3 }, "test-user");
+});
+it("calls no provider when AI coaching is off: a first review is closed on the engine results, a regeneration is refused", async () => {
+  mocks.createClient.mockClear(); mocks.coach.mockClear();
+  mocks.getProvider.mockResolvedValue({ enabled: false, provider: "ANTHROPIC", model: "claude-haiku-4-5" });
+  expect(await coachSavedGame("game", "test-user")).toEqual({ status: "DISABLED" });
+  expect(mocks.finish).toHaveBeenCalledExactlyOnceWith({}, "test-user", "game");
+  expect(await coachSavedGame("game", "test-user", 3)).toEqual({ status: "DISABLED" });
+  expect(mocks.finish).toHaveBeenCalledOnce();
+  expect(mocks.createClient).not.toHaveBeenCalled(); expect(mocks.coach).not.toHaveBeenCalled();
 });

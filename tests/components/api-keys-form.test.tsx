@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiKeysForm } from "@/components/settings/api-keys-form";
 import type { CoachingSettings } from "@/lib/coaching/providers";
-const settings: CoachingSettings = { provider: "ANTHROPIC", model: "claude-haiku-4-5", persona: "BALANCED", available: { ANTHROPIC: true, OPENAI: true, DEEPSEEK: false },
+const settings: CoachingSettings = { enabled: true, provider: "ANTHROPIC", model: "claude-haiku-4-5", persona: "BALANCED", available: { ANTHROPIC: true, OPENAI: true, DEEPSEEK: false },
   personalKeys: { OPENAI: { lastFour: "1234", readable: true } } };
 const item = (label: string) => screen.getByText(label).closest("li")!;
 afterEach(() => vi.unstubAllGlobals());

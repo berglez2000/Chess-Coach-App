@@ -60,3 +60,10 @@ it("sanitizes a database outage before starting either stage", async () => {
   expect(response.status).toBe(503);
   expect(await response.text()).not.toContain("private");
 });
+it("ends a review on the engine results, without an error, when AI coaching is off", async () => {
+  analyze.mockResolvedValueOnce(engineCompleted);
+  coach.mockResolvedValueOnce({ status: "DISABLED" });
+  const response = await request();
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ engine: engineCompleted, coaching: { status: "DISABLED" } });
+});

@@ -1,6 +1,7 @@
 import { requireApiUser } from "@/lib/auth/session";
 import { z } from "zod";
 import { coachSavedGame } from "@/lib/coaching/client";
+import { COACHING_DISABLED_MESSAGE } from "@/lib/coaching/providers";
 
 export const runtime = "nodejs";
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,6 +12,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const coaching = await coachSavedGame(id, user.id, input.data.expectedRevision);
+    if (coaching.status === "DISABLED") return Response.json({ error: { message: COACHING_DISABLED_MESSAGE } }, { status: 409 });
     if (coaching.status === "NOT_FOUND") return Response.json({ error: { message: "Game not found." } }, { status: 404 });
     if (coaching.status === "NOT_READY" || coaching.status === "NO_ENGINE_DATA") return Response.json({ error: { message: "Coaching changed, analysis is running, or engine results are incomplete. Refresh the review before retrying." } }, { status: 409 });
     return Response.json({ coaching });

@@ -218,7 +218,7 @@ test("unavailable provider shows configuration guidance and preserves engine rev
   await expect(page.getByRole("button", { name: "Retry coaching", exact: true })).toBeEnabled();
 });
 
-test("AI coaching off: a review ends on the Stockfish results, and coaching can be added once it is back on", async ({ page }) => {
+test("AI coaching off: a review ends on the Stockfish results, coaching can be added once it is back on, and the review can be run again", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Use AI coaching" }).uncheck();
@@ -246,8 +246,11 @@ test("AI coaching off: a review ends on the Stockfish results, and coaching can 
   const analysis = page.getByRole("region", { name: "Game analysis" });
   await expect(analysis.getByRole("status")).toHaveText("✓ Review ready");
   await expect(analysis.getByRole("button")).toHaveCount(0);
-  await expect(analysis).not.toContainText("Review options");
-  await expect(analysis).not.toContainText(/AI|coaching/i);
+  await expect(analysis).not.toContainText(/\bAI\b|coaching/i);
+  // The only option of such a review is to run it again.
+  await analysis.getByText("Review options", { exact: true }).click();
+  await expect(analysis.getByRole("button")).toHaveText(["Analyze again"]);
+  await analysis.getByText("Review options", { exact: true }).click();
   await expect(page.getByText("Saved analysis: 10 of 10 moves.", { exact: true })).toBeVisible();
   const stored = database("read", id);
   expect(stored.analysisStatus).toBe("COMPLETED");
@@ -287,6 +290,45 @@ test("AI coaching off: a review ends on the Stockfish results, and coaching can 
   expect(database("read", id).analysisStatus).toBe("COMPLETED");
   expect(annotationCount(id)).toBeGreaterThan(0);
   expect(engineRows(id)).toEqual(engineBefore);
+
+  // Analyze again: every engine result is replaced and the coaching is written again for the new results.
+  const runAgain = async () => {
+    await page.goto(`/games/${id}`);
+    await page.getByText("Review options", { exact: true }).click();
+    const finished = page.waitForResponse(response => response.url().endsWith(`/api/games/${id}/analyze`) && response.request().method() === "POST");
+    const text = await analysis.getByText(/Analyze again to run Stockfish/).textContent();
+    await page.screenshot({ path: `test-results/review-analyze-again-${text!.includes("removed") ? "coaching-off" : "coaching-on"}.png`, fullPage: true });
+    await page.getByRole("button", { name: "Analyze again", exact: true }).click();
+    const response = await finished;
+    expect(response.request().postDataJSON()).toEqual({ again: true });
+    expect(response.status()).toBe(200);
+    await expect(analysis.getByRole("status")).toHaveText("✓ Review ready");
+    return text;
+  };
+  const revision = database("read", id).coachingRevision;
+  expect(await runAgain()).toContain("The coaching is written again for the new results, with a new AI request.");
+  const again = database("read", id);
+  expect(again).toMatchObject({ analysisStatus: "COMPLETED", analysisError: null, coachingRevision: revision + 1, coachingSummary: "Deterministic coaching fixture: review candidate moves before committing." });
+  expect(annotationCount(id)).toBeGreaterThan(0);
+  const engineAgain = engineRows(id);
+  expect(engineAgain.map(row => row!.id)).toEqual(engineBefore.map(row => row!.id));
+  expect(new Set(engineAgain.map(row => row!.runId)).size).toBe(1);
+  expect(engineAgain[0]!.runId).not.toBe(engineBefore[0]!.runId);
+  await expect(page.getByText("Saved analysis: 10 of 10 moves.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Deterministic coaching fixture: review candidate moves before committing.")).toBeVisible();
+
+  // With AI coaching off, running it again leaves the engine results alone: the old coaching goes and none replaces it.
+  await page.goto("/settings");
+  await page.getByRole("checkbox", { name: "Use AI coaching" }).uncheck();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByRole("status")).toHaveText("Coaching settings saved.");
+  expect(await runAgain()).toContain("is removed; AI coaching is off in Settings, so none replaces it.");
+  const engineOnly = database("read", id);
+  expect(engineOnly).toMatchObject({ analysisStatus: "COMPLETED", analysisError: null, coachingSummary: null, coachingRevision: revision + 1 });
+  expect(annotationCount(id)).toBe(0);
+  expect(engineRows(id)).toHaveLength(10);
+  expect(engineRows(id)[0]!.runId).not.toBe(engineAgain[0]!.runId);
+  await expect(analysis).not.toContainText(/\bAI\b|coaching/i);
 });
 
 test("optional PGN ratings and clocks survive saving and the review fits desktop and mobile", async ({ page }) => {

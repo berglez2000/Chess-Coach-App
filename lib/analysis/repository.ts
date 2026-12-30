@@ -4,8 +4,11 @@ import type { AnalysisRepository } from "./orchestrate";
 
 export const ANALYSIS_LEASE_MS = 300_000;
 
-/** Create one repository per run. The token fences writes from expired owners. */
-export function createAnalysisRepository(db: PrismaClient, ownerId: string | null = null): AnalysisRepository {
+/**
+ * Create one repository per run. The token fences writes from expired owners.
+ * With `again`, the run may also start from a finished review, whose engine results it then replaces move by move.
+ */
+export function createAnalysisRepository(db: PrismaClient, ownerId: string | null = null, again = false): AnalysisRepository {
   const token = randomUUID();
   let gameId: string | undefined;
   const lease = () => new Date(Date.now() + ANALYSIS_LEASE_MS);
@@ -14,13 +17,19 @@ export function createAnalysisRepository(db: PrismaClient, ownerId: string | nul
       id: true, ply: true, moveNumber: true, color: true, san: true, uci: true, fenBefore: true, fenAfter: true,
     } } } }),
     async claim(id) {
-      const result = await db.game.updateMany({ where: { id, ownerId, OR: [
-        { analysisStatus: { in: ["PENDING", "FAILED"] } },
-        { analysisStatus: "ENGINE_RUNNING", analysisLeaseUntil: { lt: new Date() } },
-        { analysisStatus: "ENGINE_RUNNING", analysisLeaseUntil: null },
-      ] }, data: { analysisStatus: "ENGINE_RUNNING", analysisError: null, analysisToken: token, analysisLeaseUntil: lease() } });
-      if (result.count === 1) gameId = id;
-      return result.count === 1;
+      const claimed = await db.$transaction(async tx => {
+        const result = await tx.game.updateMany({ where: { id, ownerId, OR: [
+          { analysisStatus: { in: again ? ["PENDING", "FAILED", "ENGINE_COMPLETED", "COMPLETED"] : ["PENDING", "FAILED"] } },
+          { analysisStatus: "ENGINE_RUNNING", analysisLeaseUntil: { lt: new Date() } },
+          { analysisStatus: "ENGINE_RUNNING", analysisLeaseUntil: null },
+        ] }, data: { analysisStatus: "ENGINE_RUNNING", analysisError: null, analysisToken: token, analysisLeaseUntil: lease(),
+          // The coaching explains the results this run replaces, so it goes with them; the review then continues like a first one.
+          ...(again ? { coachingSummary: null, coachingStrengths: [], coachingImprovements: [], coachingModel: null, coachingProvider: null } : {}) } });
+        if (result.count === 1 && again) await tx.moveCoachingAnnotation.deleteMany({ where: { move: { gameId: id } } });
+        return result.count === 1;
+      });
+      if (claimed) gameId = id;
+      return claimed;
     },
     async save(moveId, result) {
       const { assessment, configuration, runId, bestMoveSan, pvSan } = result;

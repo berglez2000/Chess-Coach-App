@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import { findGame } from "@/lib/games/queries";
 import { getCoachingSelection } from "@/lib/coaching/settings";
+import { reviewDepth } from "@/lib/analysis/client";
 import { GameReview } from "@/components/games/game-review";
 import { PuzzleGenerationControls } from "@/components/puzzles/generation-controls";
 import { listPracticePuzzles } from "@/lib/puzzles/practice-repository";
@@ -22,10 +23,12 @@ export default async function SavedGamePage({ params, searchParams }: { params: 
   const saved = await findGame(getDb(), id, user.id);
   if (!saved) notFound();
   const [generation, puzzles, coaching] = await Promise.all([puzzleSummary(getDb(), id, user.id), listPracticePuzzles(getDb(), user.id, id), getCoachingSelection(getDb(), user.id)]);
+  // The deepest search among the saved results is the depth that review ran at; positions that end the game are not searched.
+  const savedDepth = Math.max(0, ...saved.game.moves.map(move => move.analysis?.before?.depth ?? 0)) || null;
   return <main id="main-content" className="px-4 py-4 sm:px-8 4xl:px-14">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[var(--fg-3)]"><Link href="/" className="hover:underline">Dashboard</Link><span aria-hidden="true">/</span><Link href="/games" className="hover:underline">Your games</Link><span aria-hidden="true">/</span><span className="text-[var(--fg-2)]">Game review</span></nav>
-      <AnalysisControls coachingRevision={saved.coachingRevision} aiCoaching={coaching.enabled} hasCoaching={Boolean(saved.game.coaching)} autoStart={autoStart} gameId={saved.id} status={saved.status} error={saved.analysisError} leaseUntil={saved.analysisLeaseUntil} />
+      <AnalysisControls savedDepth={savedDepth} engineDepth={reviewDepth()} coachingRevision={saved.coachingRevision} aiCoaching={coaching.enabled} hasCoaching={Boolean(saved.game.coaching)} autoStart={autoStart} gameId={saved.id} status={saved.status} error={saved.analysisError} leaseUntil={saved.analysisLeaseUntil} />
     </div>
     <GameReview key={`${saved.id}:${initialPly}`} initialPly={initialPly} gameId={saved.id} game={saved.game} userColor={saved.userColor} status={saved.status} aiCoaching={coaching.enabled}
       practiceHref={puzzles.rows.length > 0 ? `/puzzles?game=${id}` : undefined} />

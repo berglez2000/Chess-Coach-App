@@ -14,15 +14,21 @@ const stages: Record<AnalysisStatus, string> = {
   FAILED: "Analysis stopped. Your game and saved move results are available below.",
 };
 
-export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRevision = 0, autoStart = false, aiCoaching = true, hasCoaching = true }: {
+type Action = "analyze" | "coaching" | "again";
+
+export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRevision = 0, autoStart = false, aiCoaching = true, hasCoaching = true, savedDepth = null, engineDepth = null }: {
   gameId: string; status: AnalysisStatus; error: string | null; leaseUntil: string | null; autoStart?: boolean; coachingRevision?: number;
   /** False when the user turned AI coaching off in Settings: the engine results are the whole review. */
   aiCoaching?: boolean;
   /** Whether this review already has saved coaching. */
   hasCoaching?: boolean;
+  /** The depth the saved engine results were searched to, and the depth a review searches to now; null when unknown. */
+  savedDepth?: number | null;
+  engineDepth?: number | null;
 }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [action, setAction] = useState<Action | null>(null);
+  const pending = action !== null;
   const [message, setMessage] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const submitted = useRef(false);
@@ -31,13 +37,16 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
   const locked = running && Boolean(leaseUntil) && (now === 0 || Date.parse(leaseUntil!) >= now);
   const canRun = status !== "COMPLETED";
   const coaching = status === "ENGINE_COMPLETED" || status === "AI_RUNNING";
+  const finished = status === "COMPLETED" || status === "ENGINE_COMPLETED";
 
-  const analyze = useCallback(async (regenerate = false) => {
+  const analyze = useCallback(async (action: Action = "analyze") => {
     if (submitted.current) return;
     submitted.current = true;
-    setPending(true); setMessage(null);
+    setAction(action); setMessage(null);
     try {
-      const response = await fetch(`/api/games/${gameId}/${regenerate ? "coaching" : "analyze"}`, regenerate ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedRevision: coachingRevision }) } : { method: "POST" });
+      const json = (body: object) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch(`/api/games/${gameId}/${action === "coaching" ? "coaching" : "analyze"}`,
+        action === "coaching" ? json({ expectedRevision: coachingRevision }) : action === "again" ? json({ again: true }) : { method: "POST" });
       const body = await response.json();
       if (!response.ok) setMessage(body.error?.message ?? "Analysis failed. Please retry.");
       else if (body.coaching?.message) setMessage(body.coaching.message);
@@ -45,7 +54,7 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
       setMessage("Connection lost. Refresh to check the saved analysis status before retrying.");
     } finally {
       submitted.current = false;
-      setPending(false); router.refresh();
+      setAction(null); router.refresh();
     }
   }, [gameId, router, coachingRevision]);
 
@@ -76,11 +85,19 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
     {canRun && <button onClick={() => void analyze()} disabled={pending || locked} className="rounded-lg bg-[var(--green)] px-5 py-3 font-semibold text-[var(--on-green)] disabled:opacity-50">
       {pending ? "Analyzing…" : locked ? "Analysis in progress…" : status === "PENDING" ? "Analyze game" : coaching ? aiCoaching ? "Retry coaching" : "Finish review" : "Retry analysis"}
     </button>}
-    {status === "COMPLETED" && aiCoaching && <details className="relative text-sm"><summary className="cursor-pointer font-medium">Review options</summary><div className="mt-3 max-w-lg space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-      {hasCoaching
-        ? <p className="text-sm">Regenerate using the provider saved in <Link href="/settings" className="underline">Settings</Link>. This makes a new AI request. Current coaching stays available until a replacement succeeds; Stockfish results are reused.</p>
-        : <p className="text-sm">This review has Stockfish results only. Add coaching using the provider saved in <Link href="/settings" className="underline">Settings</Link>. This makes a new AI request; Stockfish results are reused.</p>}
-      <button onClick={() => void analyze(true)} disabled={pending} className="rounded-lg border border-[var(--border)] px-5 py-3 font-semibold disabled:opacity-50">{pending ? "Generating coaching…" : hasCoaching ? "Regenerate coaching" : "Add AI coaching"}</button>
+    {finished && <details className="relative text-sm"><summary className="cursor-pointer font-medium">Review options</summary><div className="mt-3 max-w-lg space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      {status === "COMPLETED" && aiCoaching && <>
+        {hasCoaching
+          ? <p className="text-sm">Regenerate using the provider saved in <Link href="/settings" className="underline">Settings</Link>. This makes a new AI request. Current coaching stays available until a replacement succeeds; Stockfish results are reused.</p>
+          : <p className="text-sm">This review has Stockfish results only. Add coaching using the provider saved in <Link href="/settings" className="underline">Settings</Link>. This makes a new AI request; Stockfish results are reused.</p>}
+        <button onClick={() => void analyze("coaching")} disabled={pending} className="rounded-lg border border-[var(--border)] px-5 py-3 font-semibold disabled:opacity-50">{action === "coaching" ? "Generating coaching…" : hasCoaching ? "Regenerate coaching" : "Add AI coaching"}</button>
+      </>}
+      <p className="text-sm">Analyze again to run Stockfish on every move and replace the saved results.
+        {savedDepth && engineDepth && savedDepth < engineDepth ? ` They were searched to depth ${savedDepth}; a new review searches to depth ${engineDepth}.` : ""}
+        {aiCoaching ? hasCoaching ? " The coaching is written again for the new results, with a new AI request." : " Coaching is then written for the new results, with a new AI request."
+          : hasCoaching ? " The coaching was written for the old results and is removed; AI coaching is off in Settings, so none replaces it." : ""}
+        {" "}A long game can take a minute or more.</p>
+      <button onClick={() => void analyze("again")} disabled={pending} className="rounded-lg border border-[var(--border)] px-5 py-3 font-semibold disabled:opacity-50">{action === "again" ? "Analyzing…" : "Analyze again"}</button>
     </div></details>}
     {status !== "COMPLETED" && <button onClick={() => router.refresh()} className="ml-4 text-[var(--green)] hover:underline">Refresh status</button>}
     {pending && <p className="text-sm">Request in progress. Saved stages update automatically; you can review saved moves below.</p>}

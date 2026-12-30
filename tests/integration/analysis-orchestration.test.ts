@@ -172,3 +172,38 @@ it("exposes persisted engine facts through the detail DTO without bloating summa
   expect(saved!.game.moves[0].analysis).toMatchObject({ before: { score: { value: 25 } }, after: { score: { value: -25 } }, quality: "mistake", cpLoss: 50, bestMoveSan: expect.any(String), pvSan: [expect.any(String)] });
   expect((await listGames(db, ownerId)).find(game => game.id === id)).not.toHaveProperty("moves");
 });
+it("runs a finished review again only when asked to, replacing its engine results and dropping its coaching", async () => {
+  const { id } = await imported();
+  const run = (again: boolean, depth: number) => {
+    const engine = mockEngine();
+    const original = engine.analyze.getMockImplementation()!;
+    engine.analyze.mockImplementation(async fen => { const result = await original(fen); return { ...result, evaluation: { ...result.evaluation!, depth } }; });
+    return analyzeGame(id, createAnalysisRepository(db, null, again), () => ({ engine, configuration: { ...settings, depth } }));
+  };
+  expect(await run(false, 12)).toHaveProperty("status", "ENGINE_COMPLETED");
+  const moves = await db.gameMove.findMany({ where: { gameId: id }, orderBy: { ply: "asc" }, include: { engineAnalysis: true } });
+  // The state a coached review is saved in.
+  await db.game.update({ where: { id }, data: { analysisStatus: "COMPLETED", coachingSummary: "Old summary", coachingStrengths: ["Old"], coachingImprovements: ["Old"], coachingModel: "model", coachingProvider: "ANTHROPIC" } });
+  await db.moveCoachingAnnotation.create({ data: { moveId: moves[0].id, runId: "old", classification: "mistake", explanation: "Old", lesson: "Old", category: "tactics.fork", model: "model" } });
+
+  expect(await run(false, 18)).toEqual({ status: "NOT_READY" });
+  expect(await db.moveCoachingAnnotation.count({ where: { move: { gameId: id } } })).toBe(1);
+  expect(await db.game.findUniqueOrThrow({ where: { id } })).toMatchObject({ analysisStatus: "COMPLETED", coachingSummary: "Old summary" });
+
+  expect(await run(true, 18)).toEqual({ status: "ENGINE_COMPLETED", analyzedMoves: 3 });
+  const stored = await db.game.findUniqueOrThrow({ where: { id }, include: { moves: { orderBy: { ply: "asc" }, include: { engineAnalysis: true, coachingAnnotation: true } } } });
+  expect(stored).toMatchObject({ analysisStatus: "ENGINE_COMPLETED", analysisError: null, analysisToken: null, coachingSummary: null, coachingStrengths: [], coachingImprovements: [], coachingModel: null, coachingProvider: null });
+  for (const [index, move] of stored.moves.entries()) {
+    expect(move.coachingAnnotation).toBeNull();
+    expect(move.engineAnalysis).toMatchObject({ id: moves[index].engineAnalysis!.id, configuration: { ...settings, depth: 18 }, assessment: { facts: { before: { depth: 18 } } } });
+    expect(move.engineAnalysis!.runId).not.toBe(moves[index].engineAnalysis!.runId);
+  }
+});
+it("does not run a review again while its coaching is being written", async () => {
+  const { id } = await imported();
+  await analyzeGame(id, createAnalysisRepository(db), () => ({ engine: mockEngine(), configuration: settings }));
+  await db.game.update({ where: { id }, data: { analysisStatus: "AI_RUNNING", analysisLeaseUntil: new Date(Date.now() + 60_000) } });
+  const factory = vi.fn(() => ({ engine: mockEngine(), configuration: settings }));
+  expect(await analyzeGame(id, createAnalysisRepository(db, null, true), factory)).toEqual({ status: "NOT_READY" });
+  expect(factory).not.toHaveBeenCalled();
+});

@@ -67,3 +67,29 @@ it("ends a review on the engine results, without an error, when AI coaching is o
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ engine: engineCompleted, coaching: { status: "DISABLED" } });
 });
+const again = (body: string) => POST(new Request("http://localhost/api/games/game/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body }), { params: Promise.resolve({ id: "game" }) });
+it.each(["COMPLETED", "ENGINE_COMPLETED"])("runs the engine again on a %s review when asked to", async analysisStatus => {
+  analyze.mockClear();
+  findUnique.mockResolvedValueOnce({ analysisStatus });
+  analyze.mockResolvedValueOnce(engineCompleted);
+  coach.mockResolvedValueOnce({ status: "COMPLETED", annotatedMoments: 1 });
+  const response = await again('{"again":true}');
+  expect(response.status).toBe(200);
+  expect(analyze).toHaveBeenCalledExactlyOnceWith("game", "test-user", true);
+  expect(await response.json()).toHaveProperty("coaching.status", "COMPLETED");
+});
+it.each([undefined, "{}", '{"again":false}'])("does not run a review again without being asked to (body %s)", async body => {
+  analyze.mockClear();
+  analyze.mockResolvedValueOnce(engineCompleted);
+  coach.mockResolvedValueOnce({ status: "COMPLETED", annotatedMoments: 0 });
+  expect((await (body === undefined ? request() : again(body))).status).toBe(200);
+  expect(analyze).toHaveBeenCalledExactlyOnceWith("game", "test-user", false);
+});
+it.each(['{"again":"yes"}', '{"again":true,"depth":30}', "again", "[]"])("rejects the body %s before touching the game", async body => {
+  analyze.mockClear(); findUnique.mockClear();
+  const response = await again(body);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toHaveProperty("error.code", "INVALID_REQUEST");
+  expect(findUnique).not.toHaveBeenCalled();
+  expect(analyze).not.toHaveBeenCalled();
+});

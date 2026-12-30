@@ -86,8 +86,48 @@ it("only regenerates on explicit action using the displayed revision", async () 
 it("offers no AI request on a finished review while AI coaching is off", () => {
   render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} aiCoaching={false} hasCoaching={false} />);
   expect(screen.getByRole("status")).toHaveTextContent("Review ready");
-  expect(screen.queryByText("Review options")).toBeNull();
-  expect(screen.queryByRole("button")).toBeNull();
+  fireEvent.click(screen.getByText("Review options"));
+  expect(screen.getAllByRole("button").map(button => button.textContent)).toEqual(["Analyze again"]);
+  expect(screen.getByText(/Analyze again to run Stockfish/)).not.toHaveTextContent(/\bAI\b|coaching/i);
+});
+it("runs a finished review again on explicit action and says what it replaces", async () => {
+  let resolve!: (response: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>(done => { resolve = done; }));
+  vi.stubGlobal("fetch", fetch);
+  render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} coachingRevision={3} savedDepth={12} engineDepth={18} />);
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Review options"));
+  const text = screen.getByText(/Analyze again to run Stockfish/);
+  expect(text).toHaveTextContent("They were searched to depth 12; a new review searches to depth 18.");
+  expect(text).toHaveTextContent("The coaching is written again for the new results, with a new AI request.");
+  fireEvent.click(screen.getByRole("button", { name: "Analyze again" }));
+  expect(screen.getByRole("button", { name: "Analyzing…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Regenerate coaching" })).toBeDisabled();
+  await act(async () => resolve(Response.json({ engine: { status: "ENGINE_COMPLETED" }, coaching: { status: "COMPLETED" } })));
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/games/game/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"again":true}' });
+  expect(refresh).toHaveBeenCalledOnce();
+});
+it("names the depths only when a new review would search deeper", () => {
+  render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} savedDepth={18} engineDepth={18} />);
+  fireEvent.click(screen.getByText("Review options"));
+  expect(screen.getByText(/Analyze again to run Stockfish/)).not.toHaveTextContent("depth");
+});
+it("says that analyzing again removes coaching when AI coaching is off", () => {
+  render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} aiCoaching={false} hasCoaching />);
+  fireEvent.click(screen.getByText("Review options"));
+  expect(screen.getByText(/Analyze again to run Stockfish/)).toHaveTextContent("is removed; AI coaching is off in Settings");
+  expect(screen.queryByRole("button", { name: "Regenerate coaching" })).toBeNull();
+});
+it("offers analyzing again beside a coaching retry, and not while a review runs", () => {
+  const { rerender } = render(<AnalysisControls gameId="game" status="ENGINE_COMPLETED" error={null} leaseUntil={null} hasCoaching={false} />);
+  fireEvent.click(screen.getByText("Review options"));
+  expect(screen.getByRole("button", { name: "Retry coaching" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Analyze again" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Add AI coaching" })).toBeNull();
+  for (const status of ["PENDING", "ENGINE_RUNNING", "AI_RUNNING", "FAILED"] as const) {
+    rerender(<AnalysisControls gameId="game" status={status} error={null} leaseUntil={null} />);
+    expect(screen.queryByText("Review options")).toBeNull();
+  }
 });
 it("finishes a review left waiting for coaching without asking for coaching", async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json({ engine: { status: "ENGINE_COMPLETED" }, coaching: { status: "DISABLED" } }));

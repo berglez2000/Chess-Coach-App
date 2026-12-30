@@ -216,28 +216,33 @@ export function createUciEngine(config: EngineConfig, profile: UciProfile, start
 }
 
 /**
- * One process for a run of positions, searched one at a time, with the same results as isolated processes.
- * The caller closes it. A failed search ends the process and the next search starts another.
+ * Processes for a run of positions, with the same results as isolated processes. Each searches one position at a time,
+ * so up to `processes` positions are searched at once; the others wait their turn. A process starts when a search first needs it.
+ * The caller closes the session. A failed search ends its process and the next search starts another.
  */
-export function createUciSession(config: EngineConfig, profile: UciProfile, start: StartProcess = startProcess): EngineSession {
+export function createUciSession(config: EngineConfig, profile: UciProfile, start: StartProcess = startProcess, processes = 1): EngineSession {
   const settings = validateEngineConfig(config);
-  let engine: ReturnType<typeof openProcess> | undefined;
+  const slots = Array.from({ length: processes }, (): { engine?: ReturnType<typeof openProcess> } => ({}));
+  const free = [...slots];
+  const waiting: ((slot: typeof slots[number]) => void)[] = [];
   let closed = false;
-  let queue: Promise<unknown> = Promise.resolve();
   return {
     async analyze(fen, options = {}) {
       const board = validPosition(fen, options.history);
-      const result = queue.then(() => {
+      const slot = free.shift() ?? await new Promise<typeof slots[number]>(resolve => waiting.push(resolve));
+      try {
         if (closed || options.signal?.aborted) throw new EngineError("CANCELLED", "Analysis cancelled.");
-        if (!engine || engine.ended) engine = openProcess(settings.path, profile, start);
-        return engine.search(fen, board, settings, profile, options);
-      });
-      queue = result.catch(() => {});
-      return result;
+        if (!slot.engine || slot.engine.ended) slot.engine = openProcess(settings.path, profile, start);
+        return await slot.engine.search(fen, board, settings, profile, options);
+      } finally {
+        // The longest-waiting search is next. Otherwise the slot goes to the front, so searches made one after another stay on one process.
+        const next = waiting.shift();
+        if (next) next(slot); else free.unshift(slot);
+      }
     },
     async close() {
       closed = true;
-      await engine?.end(new EngineError("CANCELLED", "Analysis cancelled."));
+      await Promise.all(slots.map(slot => slot.engine?.end(new EngineError("CANCELLED", "Analysis cancelled."))));
     },
   };
 }

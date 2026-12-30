@@ -13,7 +13,7 @@ Target: one Ubuntu Server 24.04 VM on Proxmox (4 vCPU, 6 GB RAM, 30 GB disk), re
 |---|---|---|
 | Node 24 + Next.js | the app itself | `/opt/chess-coach/app`, run by user `chess` |
 | PostgreSQL | games, users, puzzles | system service, local socket only |
-| Stockfish | engine; one process per game review, and up to two kept running for the analysis board and play | `/opt/stockfish/19/stockfish` |
+| Stockfish | engine; one process per game review (more with `STOCKFISH_REVIEW_PROCESSES`), and up to two kept running for the analysis board and play | `/opt/stockfish/19/stockfish` |
 | systemd unit | keeps app alive, restarts on crash, boots with VM | `/etc/systemd/system/chess-coach.service` |
 | env file | secrets and config | `/etc/chess-coach/env` |
 | WireGuard (on router, run by the Proxmox owner) | private access from your devices, no public ports | router |

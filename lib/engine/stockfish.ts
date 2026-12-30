@@ -14,10 +14,13 @@ export function createStockfish(config: EngineConfig, start?: StartProcess): Che
   const settings = validateEngineConfig(config);
   return createUciEngine(settings, profile(settings), start);
 }
-/** Keeps one process for a run of positions, such as a game review. The caller closes it. */
-export function createStockfishSession(config: EngineConfig, start?: StartProcess): EngineSession {
+/**
+ * Keeps one process for a run of positions, such as a game review. The caller closes it.
+ * With more `processes`, that many positions are searched at once, each still with one thread and its own hash.
+ */
+export function createStockfishSession(config: EngineConfig, start?: StartProcess, processes?: number): EngineSession {
   const settings = validateEngineConfig(config);
-  return createUciSession(settings, profile(settings), start);
+  return createUciSession(settings, profile(settings), start, processes);
 }
 
 /**

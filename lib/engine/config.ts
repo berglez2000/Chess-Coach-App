@@ -35,6 +35,12 @@ export function readEngineConfig(env: Record<string, string | undefined>): Engin
     timeoutMs: Number(env.STOCKFISH_TIMEOUT_MS || 30_000),
   });
 }
+/** How many positions a game review searches at one time, each on its own process with one thread. */
+export function readReviewProcesses(env: Record<string, string | undefined>): number {
+  const processes = Number(env.STOCKFISH_REVIEW_PROCESSES || 1);
+  if (!Number.isInteger(processes) || processes < 1 || processes > 16) throw new EngineError("CONFIG", "Stockfish review processes must be an integer from 1 to 16.");
+  return processes;
+}
 /** Threads and hash for the searches that answer a person: the analysis board and play. */
 export function readSearchResources(env: Record<string, string | undefined>): SearchResources {
   const resources = { threads: Number(env.STOCKFISH_THREADS || SINGLE_THREAD.threads), hashMb: Number(env.STOCKFISH_HASH_MB || SINGLE_THREAD.hashMb) };

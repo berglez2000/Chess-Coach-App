@@ -6,7 +6,7 @@ import { Chess } from "chess.js";
 import { createMaia } from "@/lib/engine/maia";
 import { createStockfish, createStockfishPool, createStockfishSession } from "@/lib/engine/stockfish";
 import { parseInfo, parseBestMove } from "@/lib/engine/protocol";
-import { readEngineConfig, readSearchResources } from "@/lib/engine/config";
+import { readEngineConfig, readReviewProcesses, readSearchResources } from "@/lib/engine/config";
 
 const fen = new Chess().fen();
 const config = { path: "/test/stockfish", depth: 12, timeoutMs: 100 };
@@ -270,6 +270,48 @@ it("ends a running session search on close and validates positions without a pro
   expect(fixture.commands).toContain("quit");
   expect(fixture.child.stdout.destroyed).toBe(true);
 });
+it("searches as many positions at once as a session has processes and makes the others wait", async () => {
+  const fixtures = [processFixture("", { hang: true }), processFixture("", { hang: true })];
+  const start = vi.fn(() => fixtures[start.mock.calls.length - 1].child);
+  const searching = () => fixtures.map(fixture => fixture.commands.filter(command => command === "go depth 12").length);
+  // The first search stays open across both waits below.
+  const session = createStockfishSession({ ...config, timeoutMs: 5000 }, start, 2);
+  const searches = [session.analyze(fen), session.analyze(fen), session.analyze(fen)];
+  await vi.waitFor(() => expect(searching()).toEqual([1, 1]));
+  const finish = (fixture: typeof fixtures[number]) => (fixture.child.stdout as PassThrough).write("info depth 12 score cp 30 pv e2e4 e7e5\nbestmove e2e4\n");
+  // The third position goes to whichever process comes free first.
+  finish(fixtures[1]);
+  await vi.waitFor(() => expect(searching()).toEqual([1, 2]));
+  fixtures.forEach(finish);
+  const results = await Promise.all(searches);
+  expect(results).toEqual([results[0], results[0], results[0]]);
+  expect(results[0]).toMatchObject({ bestMove: "e2e4", evaluation: { depth: 12 } });
+  expect(start).toHaveBeenCalledTimes(2);
+  await session.close();
+  for (const fixture of fixtures) {
+    expect(fixture.commands.slice(-2)).toEqual(["stop", "quit"]);
+    expect(fixture.child.stdout.destroyed).toBe(true);
+  }
+  await expect(session.analyze(fen)).rejects.toHaveProperty("code", "CANCELLED");
+});
+it("keeps searches made one after another on one process of a session with several", async () => {
+  const fixture = processFixture();
+  const session = createStockfishSession(config, fixture.start, 3);
+  for (let search = 0; search < 3; search++) expect(await session.analyze(fen)).toHaveProperty("bestMove", "e2e4");
+  expect(fixture.start).toHaveBeenCalledTimes(1);
+  await session.close();
+});
+it("cancels the positions still waiting when a session with several processes closes", async () => {
+  const fixtures = [processFixture("", { hang: true }), processFixture("", { hang: true })];
+  const start = vi.fn(() => fixtures[start.mock.calls.length - 1].child);
+  const session = createStockfishSession(config, start, 2);
+  const assertions = [0, 1, 2, 3].map(() => expect(session.analyze(fen)).rejects.toHaveProperty("code", "CANCELLED"));
+  await vi.waitFor(() => expect(fixtures.every(fixture => fixture.commands.includes("go depth 12"))).toBe(true));
+  await session.close();
+  await Promise.all(assertions);
+  expect(start).toHaveBeenCalledTimes(2);
+  for (const fixture of fixtures) expect(fixture.child.stdout.destroyed).toBe(true);
+});
 it("keeps a pooled process between requests and sends only the options that changed", async () => {
   const fixture = processFixture();
   const pool = createStockfishPool(fixture.start);
@@ -371,6 +413,12 @@ it("reads threads and hash for the analysis board and play, one thread and 16 MB
   for (const env of [{ STOCKFISH_THREADS: "0" }, { STOCKFISH_THREADS: "65" }, { STOCKFISH_THREADS: "2.5" }, { STOCKFISH_HASH_MB: "0" }, { STOCKFISH_HASH_MB: "4097" }, { STOCKFISH_HASH_MB: "big" }]) {
     expect(() => readSearchResources(env)).toThrow("must be an integer");
   }
+});
+it("reads how many positions a review searches at once, one unless set", () => {
+  expect(readReviewProcesses({})).toBe(1);
+  expect(readReviewProcesses({ STOCKFISH_REVIEW_PROCESSES: "" })).toBe(1);
+  expect(readReviewProcesses({ STOCKFISH_REVIEW_PROCESSES: "3" })).toBe(3);
+  for (const value of ["0", "17", "1.5", "many"]) expect(() => readReviewProcesses({ STOCKFISH_REVIEW_PROCESSES: value })).toThrow("must be an integer");
 });
 
 it("runs Maia with rating, history and sampling while discarding compatibility scores", async () => {

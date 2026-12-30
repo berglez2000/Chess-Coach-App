@@ -74,13 +74,18 @@ export async function analyzeGame(id: string, repository: AnalysisRepository, fa
     if (!game.moves.length) throw new Error("A saved game must contain moves.");
     const runId = randomUUID();
     let fen = game.initialFen;
-    let before = await evaluate(engine, fen);
+    // The engine gets every position at once and searches as many side by side as it has processes.
+    // Moves are still checked, assessed and saved in order, each as soon as its two positions are done.
+    const evaluations = [fen, ...game.moves.map(move => move.fenAfter)].map(position => evaluate(engine!, position));
+    // A failed position ends the review when the loop reaches it, not as an unhandled rejection before that.
+    for (const evaluation of evaluations) evaluation.catch(() => {});
+    let before = await evaluations[0];
     for (const [index, move] of game.moves.entries()) {
       if (move.ply !== index + 1 || move.fenBefore !== fen) throw new Error("Saved positions are not contiguous.");
       const board = new Chess(fen);
       const played = board.move({ from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promotion: move.uci[4] });
       if (board.fen() !== move.fenAfter || played.san !== move.san || (played.color === "w" ? "WHITE" : "BLACK") !== move.color) throw new Error("Saved move does not match its position.");
-      const after = await evaluate(engine, move.fenAfter);
+      const after = await evaluations[index + 1];
       const assessment = assessMove({ fenBefore: fen, move: move.uci, before, after });
       await repository.save(move.id, {
         runId, assessment, configuration,

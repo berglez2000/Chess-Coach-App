@@ -274,8 +274,9 @@ On macOS, download the matching binary from the [official Stockfish releases](ht
 | `STOCKFISH_TIMEOUT_MS` | 30,000 | Integer 100–120,000; must exceed move time |
 | `STOCKFISH_THREADS` | 1 | Integer 1–64; threads for the analysis board and play, shared by the searches running at one time |
 | `STOCKFISH_HASH_MB` | 16 | Integer 1–4,096; hash in MB for the analysis board and play, per kept engine process (up to two) |
+| `STOCKFISH_REVIEW_PROCESSES` | 1 | Integer 1–16; how many positions a game review searches at one time, each on its own engine process |
 
-Game reviews and puzzle generation always search with one thread and 16 MB hash, so their results can be reproduced.
+Game reviews and puzzle generation always search each position with one thread and 16 MB hash, so their results can be reproduced. `STOCKFISH_REVIEW_PROCESSES` changes how soon a review finishes, not what it finds. Each review starts its own processes, on top of the threads of the analysis board and play.
 
 Initialization has a separate five-second deadline. After completion or failure, the adapter sends stop/quit and allows 250 ms to exit before SIGKILL. Cleanup is bounded at 1.5 seconds; failure to observe closure is reported as an error rather than a successful shutdown. Protocol buffers are bounded, stderr is drained, and timers/listeners/streams are released. No shell is used to launch the engine.
 
@@ -318,7 +319,7 @@ npx prisma migrate deploy
 npm run db:generate
 ```
 
-The service claims a PENDING or FAILED game as ENGINE_RUNNING, analyzes its initial position and each subsequent position sequentially, and reuses the preceding result for the next move. A normal N-ply game requires N+1 engine searches; board-proven terminal checkmates/draws require no search. It validates the saved move chain and checks engine best moves/PVs for legality, deriving SAN from each variation's own starting FEN. Standalone FEN evaluation retains the repetition-history limitation described above.
+The service claims a PENDING or FAILED game as ENGINE_RUNNING, analyzes its initial position and each subsequent position, and reuses the preceding result for the next move. The positions are searched one at a time, or several side by side when `STOCKFISH_REVIEW_PROCESSES` is above 1; moves are assessed and saved in game order either way. A normal N-ply game requires N+1 engine searches; board-proven terminal checkmates/draws require no search. It validates the saved move chain and checks engine best moves/PVs for legality, deriving SAN from each variation's own starting FEN. Standalone FEN evaluation retains the repetition-history limitation described above.
 
 `MoveEngineAnalysis` has a unique relation to each `GameMove`, with White-perspective before/after cp or mate columns, best move in UCI/SAN, primary PV in UCI/SAN, loss, and classification. Versioned assessment JSON retains both normalized scores, bounds, depth, PVs, explicit mate winner, raw loss, and classification evidence. Configuration JSON records search depth/move time, timeout, threads, hash, MultiPV, engine family, and adapter version; it excludes executable paths. The executable's exact Stockfish release is not currently reported by the adapter. Each row also records a run ID and analysis timestamp.
 

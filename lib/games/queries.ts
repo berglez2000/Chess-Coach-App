@@ -40,7 +40,7 @@ export async function findGame(db: PrismaClient, id: string, ownerId: string): P
     timeControl: true, termination: true, pgn: true, note: true,
     coachingProvider: true, coachingRevision: true, coachingSummary: true, coachingStrengths: true, coachingImprovements: true, coachingModel: true,
     moves: { orderBy: { ply: "asc" }, select: {
-      engineAnalysis: { select: { assessment: true, bestMoveSan: true, pvSan: true, runId: true, analyzedAt: true } },
+      engineAnalysis: { select: { assessment: true, bestMoveSan: true, pvSan: true, runId: true, analyzedAt: true, configuration: true } },
       coachingAnnotation: { select: { classification: true, headline: true, explanation: true, lesson: true, category: true, model: true, provider: true } },
       ply: true, moveNumber: true, color: true, san: true, uci: true, fenBefore: true, fenAfter: true, note: true,
     } },

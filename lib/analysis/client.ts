@@ -6,12 +6,12 @@ import { createStockfishSession } from "@/lib/engine/stockfish";
 import { analyzeGame } from "./orchestrate";
 import { createAnalysisRepository } from "./repository";
 
-/** The depth a review searches every position to, or null when it is limited by time or the engine is not set up. */
-export function reviewDepth(): number | null {
+/** What ends each search of a review now: a number of nodes, or else a depth. Both are null when it is a time limit or the engine is not set up. */
+export function reviewLimit(): { depth: number | null; nodes: number | null } {
   try {
     const config = readEngineConfig(process.env);
-    return config.moveTimeMs === undefined ? config.depth : null;
-  } catch { return null; }
+    return { nodes: config.nodes ?? null, depth: config.nodes === undefined && config.moveTimeMs === undefined ? config.depth : null };
+  } catch { return { depth: null, nodes: null }; }
 }
 
 /** Reviews a saved game. With `again`, a finished review is run again and its engine results and coaching are replaced. */
@@ -20,7 +20,7 @@ export async function analyzeSavedGame(id: string, ownerId: string, again = fals
     const config = readEngineConfig(process.env);
     // The same engine processes serve the whole game, one unless STOCKFISH_REVIEW_PROCESSES asks for more; analyzeGame closes them.
     return { engine: createStockfishSession(config, undefined, readReviewProcesses(process.env)), configuration: {
-      engine: "Stockfish", adapterVersion: 1, depth: config.depth,
+      engine: "Stockfish", adapterVersion: 1, depth: config.depth, nodes: config.nodes ?? null,
       moveTimeMs: config.moveTimeMs ?? null, timeoutMs: config.timeoutMs,
       ...SINGLE_THREAD, multiPv: 1,
     } };

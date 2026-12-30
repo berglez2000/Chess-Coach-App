@@ -1,9 +1,13 @@
 import { createTestOwner } from "../support/test-owner";
 import { randomUUID } from "node:crypto";
+import { Chess } from "chess.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { analyzeGame } from "@/lib/analysis/orchestrate";
+import { createAnalysisRepository } from "@/lib/analysis/repository";
 import { listGames, findGame, openingOverview } from "@/lib/games/queries";
 import { saveNote } from "@/lib/games/notes";
 import { parsePgn } from "@/lib/pgn/parse";
+import type { EngineResult } from "@/types/engine";
 import { assertTestDatabase, createTestDb } from "../support/database";
 const db = createTestDb();
 let ownerId: string;
@@ -37,6 +41,23 @@ it.each([0, 1])("restores saved orientation and ordered replay (%#)", async (ind
   expect(saved?.userColor).toBe(index ? "BLACK" : "WHITE");
   expect(saved?.game).toEqual({ initialFen: game.initialFen, metadata: game.metadata, coaching: null, details: {}, moves: game.moves.map(move => ({ ...move, analysis: null, coaching: null, openingName: "King's Pawn Game" })) });
   expect(JSON.parse(JSON.stringify(saved))).toEqual(saved);
+});
+it("returns the node limit a review was saved with, and none for a review limited by depth", async () => {
+  const short = parsePgn("1. e4 e5 *");
+  const engine = { analyze: async (fen: string): Promise<EngineResult> => {
+    const move = new Chess(fen).moves({ verbose: true })[0];
+    return { perspective: fen.split(" ")[1] === "w" ? "WHITE" : "BLACK", bestMove: move.from + move.to, evaluation: { depth: 21, score: { kind: "cp", value: 10, bound: "exact" }, pv: [move.from + move.to] } };
+  } };
+  const configuration = { engine: "Stockfish", adapterVersion: 1, depth: 18, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1 } as const;
+  for (const nodes of [1_000_000, null]) {
+    const { id } = await db.game.create({ data: { ownerId, pgn: short.pgn, initialFen: short.initialFen, ...short.metadata, userColor: "WHITE", moves: { create: short.moves } }, select: { id: true } });
+    try {
+      expect(await analyzeGame(id, createAnalysisRepository(db, ownerId), () => ({ engine, configuration: { ...configuration, nodes } }))).toHaveProperty("status", "ENGINE_COMPLETED");
+      const analyses = (await findGame(db, id, ownerId))!.game.moves.map(move => move.analysis);
+      expect(analyses.map(analysis => analysis?.before?.depth)).toEqual([21, 21]);
+      expect(analyses.map(analysis => analysis?.nodes)).toEqual(nodes ? [nodes, nodes] : [undefined, undefined]);
+    } finally { await db.game.delete({ where: { id } }); }
+  }
 });
 it("names the position after each move the opening book knows", async () => {
   const najdorf = parsePgn("1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. h4 *");

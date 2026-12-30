@@ -15,8 +15,9 @@ const stages: Record<AnalysisStatus, string> = {
 };
 
 type Action = "analyze" | "coaching" | "again";
+const count = (nodes: number) => nodes.toLocaleString("en-US");
 
-export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRevision = 0, autoStart = false, aiCoaching = true, hasCoaching = true, savedDepth = null, engineDepth = null }: {
+export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRevision = 0, autoStart = false, aiCoaching = true, hasCoaching = true, savedDepth = null, engineDepth = null, savedNodes = null, engineNodes = null }: {
   gameId: string; status: AnalysisStatus; error: string | null; leaseUntil: string | null; autoStart?: boolean; coachingRevision?: number;
   /** False when the user turned AI coaching off in Settings: the engine results are the whole review. */
   aiCoaching?: boolean;
@@ -25,6 +26,9 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
   /** The depth the saved engine results were searched to, and the depth a review searches to now; null when unknown. */
   savedDepth?: number | null;
   engineDepth?: number | null;
+  /** The node limit of the saved searches and of a review's searches now, when they have one; it then stands in for the depth. */
+  savedNodes?: number | null;
+  engineNodes?: number | null;
 }) {
   const router = useRouter();
   const [action, setAction] = useState<Action | null>(null);
@@ -38,6 +42,11 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
   const canRun = status !== "COMPLETED";
   const coaching = status === "ENGINE_COMPLETED" || status === "AI_RUNNING";
   const finished = status === "COMPLETED" || status === "ENGINE_COMPLETED";
+  // What limited the saved searches and what limits a new review's: a node count when there is one, else the depth.
+  const savedLimit = savedNodes ? `through ${count(savedNodes)} positions for every move` : savedDepth ? `to depth ${savedDepth}` : null;
+  const newLimit = engineNodes ? `through ${count(engineNodes)} positions for every move` : engineDepth ? `to depth ${engineDepth}` : null;
+  // Worth naming when a new review searches more by the same measure, or is limited by the other one.
+  const more = Boolean(savedNodes) !== Boolean(engineNodes) || (engineNodes ? savedNodes! < engineNodes : savedDepth! < engineDepth!);
 
   const analyze = useCallback(async (action: Action = "analyze") => {
     if (submitted.current) return;
@@ -93,7 +102,7 @@ export function AnalysisControls({ gameId, status, error, leaseUntil, coachingRe
         <button onClick={() => void analyze("coaching")} disabled={pending} className="rounded-lg border border-[var(--border)] px-5 py-3 font-semibold disabled:opacity-50">{action === "coaching" ? "Generating coaching…" : hasCoaching ? "Regenerate coaching" : "Add AI coaching"}</button>
       </>}
       <p className="text-sm">Analyze again to run Stockfish on every move and replace the saved results.
-        {savedDepth && engineDepth && savedDepth < engineDepth ? ` They were searched to depth ${savedDepth}; a new review searches to depth ${engineDepth}.` : ""}
+        {savedLimit && newLimit && more ? ` They were searched ${savedLimit}; a new review searches ${newLimit}.` : ""}
         {aiCoaching ? hasCoaching ? " The coaching is written again for the new results, with a new AI request." : " Coaching is then written for the new results, with a new AI request."
           : hasCoaching ? " The coaching was written for the old results and is removed; AI coaching is off in Settings, so none replaces it." : ""}
         {" "}A long game can take a minute or more.</p>

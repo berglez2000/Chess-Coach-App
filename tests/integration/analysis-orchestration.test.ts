@@ -11,7 +11,7 @@ import { assertTestDatabase, createTestDb } from "../support/database";
 const db = createTestDb();
 let ownerId: string;
 const ids: string[] = [];
-const settings: AnalysisConfiguration = { engine: "Stockfish", adapterVersion: 1, depth: 12, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1 };
+const settings: AnalysisConfiguration = { engine: "Stockfish", adapterVersion: 1, depth: 12, nodes: null, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1 };
 const repository = createAnalysisRepository(db);
 async function imported(moves = "1. e4 e5 2. Nf3 *") {
   const game = parsePgn(`[Event "orchestration-${randomUUID()}"]\n\n${moves}`);

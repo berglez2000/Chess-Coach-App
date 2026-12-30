@@ -112,6 +112,23 @@ it("names the depths only when a new review would search deeper", () => {
   fireEvent.click(screen.getByText("Review options"));
   expect(screen.getByText(/Analyze again to run Stockfish/)).not.toHaveTextContent("depth");
 });
+it.each([
+  [{ savedDepth: 18, engineNodes: 1_000_000 }, "They were searched to depth 18; a new review searches through 1,000,000 positions for every move."],
+  [{ savedDepth: 24, savedNodes: 500_000, engineNodes: 1_000_000 }, "They were searched through 500,000 positions for every move; a new review searches through 1,000,000 positions for every move."],
+  [{ savedDepth: 24, savedNodes: 1_000_000, engineDepth: 18 }, "They were searched through 1,000,000 positions for every move; a new review searches to depth 18."],
+])("names a review's node limit in place of its depth (%#)", (limits, sentence) => {
+  render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} {...limits} />);
+  fireEvent.click(screen.getByText("Review options"));
+  expect(screen.getByText(/Analyze again to run Stockfish/)).toHaveTextContent(sentence);
+});
+it.each([
+  { savedDepth: 30, savedNodes: 1_000_000, engineNodes: 1_000_000 }, { savedDepth: 30, savedNodes: 2_000_000, engineNodes: 1_000_000 },
+  { savedDepth: 30, savedNodes: 1_000_000 }, { engineNodes: 1_000_000 },
+])("leaves the limits out when a new review would not search more, or one of them is unknown (%#)", limits => {
+  render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} {...limits} />);
+  fireEvent.click(screen.getByText("Review options"));
+  expect(screen.getByText(/Analyze again to run Stockfish/)).not.toHaveTextContent("They were searched");
+});
 it("says that analyzing again removes coaching when AI coaching is off", () => {
   render(<AnalysisControls gameId="game" status="COMPLETED" error={null} leaseUntil={null} aiCoaching={false} hasCoaching />);
   fireEvent.click(screen.getByText("Review options"));

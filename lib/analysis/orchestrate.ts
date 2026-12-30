@@ -10,7 +10,10 @@ import { normalizeEvaluation } from "./evaluation";
 export interface AnalysisConfiguration {
   engine: "Stockfish";
   adapterVersion: 1;
+  /** The limit of each search, unless `nodes` or `moveTimeMs` is set. */
   depth: number;
+  /** The number of nodes that ended each search; null when the depth or the move time did. */
+  nodes: number | null;
   moveTimeMs: number | null;
   timeoutMs: number;
   threads: 1;

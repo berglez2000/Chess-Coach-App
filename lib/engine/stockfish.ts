@@ -7,7 +7,7 @@ function profile(settings: EngineConfig, { threads, hashMb }: SearchResources = 
     name: "Stockfish", initializationMs: 5000,
     // Full strength is level 20. It is always stated, because a kept process remembers the level of its last search.
     options: { Threads: threads, Hash: hashMb, MultiPV: settings.multiPv ?? 1, "Skill Level": settings.skillLevel ?? 20 },
-    go: settings.moveTimeMs === undefined ? `go depth ${settings.depth}` : `go movetime ${settings.moveTimeMs}`,
+    go: settings.moveTimeMs !== undefined ? `go movetime ${settings.moveTimeMs}` : settings.nodes !== undefined ? `go nodes ${settings.nodes}` : `go depth ${settings.depth}`,
   };
 }
 export function createStockfish(config: EngineConfig, start?: StartProcess): ChessEngine {

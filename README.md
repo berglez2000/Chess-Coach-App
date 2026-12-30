@@ -270,13 +270,16 @@ On macOS, download the matching binary from the [official Stockfish releases](ht
 | --- | --- | --- |
 | `STOCKFISH_PATH` | Required | Absolute executable path |
 | `STOCKFISH_DEPTH` | 12 | Integer 1–30 |
-| `STOCKFISH_MOVETIME_MS` | Unset | Integer 10–30,000; when set, replaces the depth search limit |
+| `STOCKFISH_NODES` | Unset | Integer 1,000–100,000,000; when set, a search ends after that many nodes and the depth is not used |
+| `STOCKFISH_MOVETIME_MS` | Unset | Integer 10–30,000; when set, replaces the depth search limit. Not together with `STOCKFISH_NODES` |
 | `STOCKFISH_TIMEOUT_MS` | 30,000 | Integer 100–120,000; must exceed move time |
 | `STOCKFISH_THREADS` | 1 | Integer 1–64; threads for the analysis board and play, shared by the searches running at one time |
 | `STOCKFISH_HASH_MB` | 16 | Integer 1–4,096; hash in MB for the analysis board and play, per kept engine process (up to two) |
 | `STOCKFISH_REVIEW_PROCESSES` | 1 | Integer 1–16; how many positions a game review searches at one time, each on its own engine process |
 
 Game reviews and puzzle generation always search each position with one thread and 16 MB hash, so their results can be reproduced. `STOCKFISH_REVIEW_PROCESSES` changes how soon a review finishes, not what it finds. Each review starts its own processes, on top of the threads of the analysis board and play.
+
+With `STOCKFISH_NODES`, a review gives every position the same amount of search instead of the same depth, as Lichess does (1,000,000 nodes for an analysis a user requests): quiet positions and endgames are then searched deeper than complicated middlegames, and the time for a position is known in advance. Such a search mostly ends inside an iteration, where the engine's last score can be only a bound; the review then saves the last line that was searched in full, with its move, score and depth. The results are still the same in every run and with any number of review processes. Puzzle generation keeps its fixed depth of 14, and the analysis board and play search by time.
 
 Initialization has a separate five-second deadline. After completion or failure, the adapter sends stop/quit and allows 250 ms to exit before SIGKILL. Cleanup is bounded at 1.5 seconds; failure to observe closure is reported as an error rather than a successful shutdown. Protocol buffers are bounded, stderr is drained, and timers/listeners/streams are released. No shell is used to launch the engine.
 
@@ -331,7 +334,7 @@ The deterministic integration suite covers position reuse, correct game/ply mapp
 
 Import with **Import and Analyze**, or open a pending saved review and choose **Analyze game**. After a failed run, choose **Retry analysis**. **Refresh status** retrieves the persisted stage; an interrupted connection does not prove that the server stopped working. Configure a durable `STOCKFISH_PATH` first, as described above. Saved engine results appear in the move-synchronized panel described below.
 
-A finished review keeps the engine results it was made with, also after `STOCKFISH_DEPTH` changes. To search it again with the current settings, open **Review options** on the review and choose **Analyze again**. Stockfish then runs on every move and replaces the saved results one by one. The coaching goes with the old results: with AI coaching on it is written again with a new AI request, with it off the review ends on the engine results. Notes and puzzles of the game are kept. If the run fails, choose **Retry analysis**.
+A finished review keeps the engine results it was made with, also after `STOCKFISH_DEPTH` or `STOCKFISH_NODES` changes. To search it again with the current settings, open **Review options** on the review and choose **Analyze again**. Stockfish then runs on every move and replaces the saved results one by one. The coaching goes with the old results: with AI coaching on it is written again with a new AI request, with it off the review ends on the engine results. Notes and puzzles of the game are kept. If the run fails, choose **Retry analysis**.
 
 `POST /api/games/[id]/analyze` uses a synchronous Node.js route that awaits the full service call. Success returns HTTP 200 with `{ engine, coaching }`; coaching-only retries reuse the saved engine stage. Errors use `{ error: { code, message } }`: missing game is 404/GAME_NOT_FOUND; active or already completed work is 409/ANALYSIS_NOT_READY; analysis/storage failure is 500 with its service code; unexpected startup failure is 503/ANALYSIS_UNAVAILABLE. No untracked background promise or external worker is started. `GET /api/games/[id]` also exposes sanitized analysisError and analysisLeaseUntil, never the ownership token.
 

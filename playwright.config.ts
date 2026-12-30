@@ -28,7 +28,7 @@ export default defineConfig({
       ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "",
       API_KEY_ENCRYPTION_SECRET: "isolated-browser-test-key-secret-not-for-normal-use",
       STOCKFISH_PATH: "/e2e-fixture-not-an-executable",
-      STOCKFISH_DEPTH: "12", STOCKFISH_MOVETIME_MS: "", STOCKFISH_TIMEOUT_MS: "30000",
+      STOCKFISH_DEPTH: "12", STOCKFISH_NODES: "", STOCKFISH_MOVETIME_MS: "", STOCKFISH_TIMEOUT_MS: "30000",
     },
   },
 });

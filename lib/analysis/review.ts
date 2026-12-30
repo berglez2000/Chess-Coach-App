@@ -12,6 +12,7 @@ export const reviewAssessmentSchema = z.object({
   reason: z.string(), cpLoss: z.number().nullable(),
   facts: z.object({ before: evaluation.nullable(), after: evaluation.nullable() }),
 });
+const nodeLimit = z.object({ nodes: z.number().int().positive() });
 export interface ReviewAnalysis {
   before: NormalizedEvaluation | null;
   after: NormalizedEvaluation | null;
@@ -22,15 +23,19 @@ export interface ReviewAnalysis {
   pvSan: string[];
   runId: string;
   analyzedAt: string;
+  /** The node limit of the searches, when they had one. */
+  nodes?: number;
 }
 
 /** Validate persisted versioned JSON rather than exposing an unchecked database cast. */
-export function toReviewAnalysis(row: { assessment: unknown; bestMoveSan: string | null; pvSan: string[]; runId: string; analyzedAt: Date } | null): ReviewAnalysis | null {
+export function toReviewAnalysis(row: { assessment: unknown; bestMoveSan: string | null; pvSan: string[]; runId: string; analyzedAt: Date; configuration?: unknown } | null): ReviewAnalysis | null {
   if (!row) return null;
   const parsed = reviewAssessmentSchema.safeParse(row.assessment);
   if (!parsed.success) return null;
   const value = parsed.data;
+  const nodes = nodeLimit.safeParse(row.configuration);
   return { before: value.facts.before, after: value.facts.after, quality: value.quality,
     reason: value.reason, cpLoss: value.cpLoss, bestMoveSan: row.bestMoveSan,
-    pvSan: row.pvSan, runId: row.runId, analyzedAt: row.analyzedAt.toISOString() };
+    pvSan: row.pvSan, runId: row.runId, analyzedAt: row.analyzedAt.toISOString(),
+    ...(nodes.success ? { nodes: nodes.data.nodes } : {}) };
 }

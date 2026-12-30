@@ -19,7 +19,7 @@ it("hands the engine every position at once and saves the moves in order, up to 
   });
   const save = vi.fn();
   const repository: AnalysisRepository = { load: vi.fn().mockResolvedValue({ initialFen, moves }), claim: vi.fn().mockResolvedValue(true), save, complete: vi.fn(), fail: vi.fn() };
-  const configuration = { engine: "Stockfish", adapterVersion: 1, depth: 12, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1 } as const;
+  const configuration = { engine: "Stockfish", adapterVersion: 1, depth: 12, nodes: null, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1 } as const;
   const pending: { fen: string; finish(): void; fail(): void }[] = [];
   const analyze = vi.fn((fen: string) => new Promise<EngineResult>((resolve, reject) => {
     const best = new Chess(fen).moves({ verbose: true })[0].lan;
@@ -40,7 +40,7 @@ it("closes the engine after a completed and after a failed review", async () => 
   const board = new Chess(); const fenBefore = board.fen(); const move = board.move("e4");
   const saved = { id: "move", ply: 1, moveNumber: 1, color: "WHITE" as const, san: move.san, uci: move.lan, fenBefore, fenAfter: board.fen() };
   const repository: AnalysisRepository = { load: vi.fn().mockResolvedValue({ initialFen: fenBefore, moves: [saved] }), claim: vi.fn().mockResolvedValue(true), save: vi.fn(), complete: vi.fn(), fail: vi.fn() };
-  const configuration = { engine: "Stockfish", adapterVersion: 1, depth: 12, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1 } as const;
+  const configuration = { engine: "Stockfish", adapterVersion: 1, depth: 12, nodes: null, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1 } as const;
   const analyze = vi.fn(async (fen: string) => {
     const best = new Chess(fen).moves({ verbose: true })[0].lan;
     return { perspective: fen.includes(" w ") ? "WHITE" as const : "BLACK" as const, bestMove: best, evaluation: { depth: 12, score: { kind: "cp" as const, value: 25, bound: "exact" as const }, pv: [best] } };

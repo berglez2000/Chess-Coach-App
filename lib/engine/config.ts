@@ -4,6 +4,8 @@ import { EngineError } from "./error";
 export interface EngineConfig {
   path: string;
   depth: number;
+  /** Ends every search after this many positions, in place of the depth. Not together with a move time. */
+  nodes?: number;
   moveTimeMs?: number;
   timeoutMs: number;
   multiPv?: 1 | 2 | 3;
@@ -20,17 +22,19 @@ export function validateEngineConfig(config: EngineConfig): EngineConfig {
   }
   for (const [name, value, min, max] of [
     ["depth", config.depth, 1, 30], ["timeout", config.timeoutMs, 100, 120_000],
-    ["move time", config.moveTimeMs ?? 100, 10, 30_000],
+    ["move time", config.moveTimeMs ?? 100, 10, 30_000], ["nodes", config.nodes ?? 1000, 1000, 100_000_000],
   ] as const) {
     if (!Number.isInteger(value) || value < min || value > max) throw new EngineError("CONFIG", `Stockfish ${name} must be an integer from ${min} to ${max}.`);
   }
   if (config.moveTimeMs !== undefined && config.timeoutMs <= config.moveTimeMs) throw new EngineError("CONFIG", "Stockfish timeout must exceed move time.");
+  if (config.moveTimeMs !== undefined && config.nodes !== undefined) throw new EngineError("CONFIG", "Set a Stockfish node limit or a move time, not both.");
   return { ...config };
 }
 export function readEngineConfig(env: Record<string, string | undefined>): EngineConfig {
   return validateEngineConfig({
     path: env.STOCKFISH_PATH ?? "",
     depth: Number(env.STOCKFISH_DEPTH || 12),
+    nodes: env.STOCKFISH_NODES ? Number(env.STOCKFISH_NODES) : undefined,
     moveTimeMs: env.STOCKFISH_MOVETIME_MS ? Number(env.STOCKFISH_MOVETIME_MS) : undefined,
     timeoutMs: Number(env.STOCKFISH_TIMEOUT_MS || 30_000),
   });

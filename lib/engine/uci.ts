@@ -32,6 +32,8 @@ function collectSearch(fen: string, board: Chess, settings: EngineConfig, profil
   const variations = new Map<number, Map<number, EngineInfo>>();
   // The last fully searched line of each root move.
   const exact = new Map<string, EngineInfo>();
+  // The last fully searched first line, whatever its move.
+  let finished: EngineInfo | null = null;
   const multi = (settings.multiPv ?? 1) > 1;
   const lineCount = Math.min(settings.multiPv ?? 1, board.moves().length);
   // Scores are the mover's: a mate for the mover beats any pawn count, a mate against is below them all.
@@ -68,13 +70,18 @@ function collectSearch(fen: string, board: Chess, settings: EngineConfig, profil
       // Bound retained depth snapshots; keep only recent search iterations.
       if (variations.size > 32) variations.delete(Math.min(...variations.keys()));
       if (rank === 1) evaluation = info;
+      if (rank === 1 && info.score.bound === "exact" && info.pv.length) finished = info;
       onProgress?.(snapshot());
     },
     best(text: string): EngineResult {
       const bestMove = parseBestMove(text);
       const legal = board.moves({ verbose: true }).map(move => move.from + move.to + (move.promotion ?? ""));
       if ((bestMove === null && legal.length > 0) || (bestMove !== null && !legal.includes(bestMove))) throw new EngineError("PROTOCOL", `${profile.name} returned a best move inconsistent with the position.`);
-      return { ...snapshot(bestMove), bestMove };
+      const result = { ...snapshot(bestMove), bestMove };
+      // A node limit mostly ends the search inside an iteration, and the engine's move then comes with a bare bound for a score.
+      // The search reports the last line it searched in full instead, so that move, score and continuation belong together.
+      if (settings.nodes !== undefined && !multi && finished && result.evaluation?.score.bound !== "exact") return { ...result, bestMove: finished.pv[0], evaluation: finished };
+      return result;
     },
   };
 }

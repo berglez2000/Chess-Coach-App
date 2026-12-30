@@ -35,13 +35,13 @@ async function main() {
     return { seconds, results: JSON.stringify(results) };
   };
   console.log(`Stockfish at ${config.path}`);
-  console.log(`${positions.length} positions, ${config.moveTimeMs === undefined ? `depth ${config.depth}` : `${config.moveTimeMs} ms each`}\n`);
+  console.log(`${positions.length} positions, ${config.moveTimeMs !== undefined ? `${config.moveTimeMs} ms each` : config.nodes !== undefined ? `${config.nodes.toLocaleString("en-US")} nodes each` : `depth ${config.depth}`}\n`);
   const isolated = await review("Process per position", createStockfish(config));
   const session = await review("One process", createStockfishSession(config));
   const several = processes > 1 ? await review(`${processes} processes`, createStockfishSession(config, undefined, processes), true) : undefined;
   console.log(`\nOne process is ${(isolated.seconds / session.seconds).toFixed(1)} times as fast as a process per position.`);
   if (several) console.log(`${processes} processes are ${(session.seconds / several.seconds).toFixed(1)} times as fast as one.`);
-  // Timed searches stop at different depths from run to run, so only depth-limited results can be compared.
+  // Timed searches stop at different depths from run to run, so only results limited by depth or by nodes can be compared.
   if (config.moveTimeMs === undefined && [session, several].some(run => run && run.results !== isolated.results)) throw new Error("the runs returned different results.");
   if (config.moveTimeMs === undefined) console.log("All runs returned the same moves, scores and lines.");
 }

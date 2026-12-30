@@ -15,7 +15,7 @@ import { Chess } from "chess.js";
 const db = createTestDb();
 const ids: string[] = [];
 const engineSettings: AnalysisConfiguration = {
-  engine: "Stockfish", adapterVersion: 1, depth: 12, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1,
+  engine: "Stockfish", adapterVersion: 1, depth: 12, nodes: null, moveTimeMs: null, timeoutMs: 30000, threads: 1, hashMb: 16, multiPv: 1,
 };
 
 async function importAndAnalyze(pgn = "1. e4 e5 2. Nf3 Nc6 3. Bc4 *") {

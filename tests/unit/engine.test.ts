@@ -51,6 +51,21 @@ it("preserves Black perspective and a negative mate bound in timed mode", async 
   expect(result).toMatchObject({ perspective: "BLACK", evaluation: { score: { kind: "mate", value: -3, bound: "upper" } } });
   expect(fixture.commands).toContain("go movetime 10");
 });
+it("limits a search by nodes in place of the depth and reports its last fully searched line", async () => {
+  // As Stockfish ends a node-limited search: inside an iteration, on a move that so far has only a bound for a score.
+  const fixture = processFixture("info depth 20 score cp 26 nodes 792623 pv g1f3 d7d5 d2d4\ninfo depth 21 score cp 25 lowerbound nodes 1000043 pv e2e4 e7e5\nbestmove e2e4 ponder e7e5\n");
+  expect(await createStockfish({ ...config, nodes: 1_000_000 }, fixture.start).analyze(fen)).toEqual({ perspective: "WHITE", bestMove: "g1f3", evaluation: { depth: 20, score: { kind: "cp", value: 26, bound: "exact" }, pv: ["g1f3", "d7d5", "d2d4"] } });
+  expect(fixture.commands).toContain("go nodes 1000000");
+  expect(fixture.commands.some(command => command.startsWith("go depth"))).toBe(false);
+});
+it("keeps the engine's own move when a node-limited search ends on a fully searched line", async () => {
+  const fixture = processFixture("info depth 27 score cp 30 pv g1f3 d7d5\ninfo depth 28 score cp 31 pv e2e4 e7e5\nbestmove e2e4\n");
+  expect(await createStockfish({ ...config, nodes: 1000 }, fixture.start).analyze(fen)).toMatchObject({ bestMove: "e2e4", evaluation: { depth: 28, score: { value: 31, bound: "exact" } } });
+});
+it("leaves a bounded last line as it is in a search without a node limit", async () => {
+  const fixture = processFixture("info depth 20 score cp 26 pv g1f3 d7d5\ninfo depth 21 score cp 25 lowerbound pv e2e4 e7e5\nbestmove e2e4\n");
+  expect(await createStockfish({ ...config, moveTimeMs: 10 }, fixture.start).analyze(fen)).toMatchObject({ bestMove: "e2e4", evaluation: { depth: 21, score: { bound: "lower" } } });
+});
 it.each([
   ["7k/6Q1/6K1/8/8/8/8/8 b - - 0 1", "mate 0"],
   ["7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "cp 0"],
@@ -109,7 +124,15 @@ it.each([
   { STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_MOVETIME_MS: "-1" },
   { STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_MOVETIME_MS: "30000" },
   { STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_TIMEOUT_MS: "NaN" },
+  { STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_NODES: "999" },
+  { STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_NODES: "100000001" },
+  { STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_NODES: "1e6.5" },
+  { STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_NODES: "1000000", STOCKFISH_MOVETIME_MS: "1000" },
 ])("rejects invalid configuration (%#)", env => expect(() => readEngineConfig(env)).toThrow());
+it("reads the node limit of a review from the environment, with none by default", () => {
+  expect(readEngineConfig({ STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_NODES: "1000000", STOCKFISH_DEPTH: "18" })).toMatchObject({ nodes: 1_000_000, depth: 18 });
+  expect(readEngineConfig({ STOCKFISH_PATH: "/bin/stockfish", STOCKFISH_NODES: "" }).nodes).toBeUndefined();
+});
 it("force-closes an engine that completes analysis but ignores quit", async () => {
   vi.useFakeTimers();
   const fixture = processFixture(undefined, { noQuit: true });
